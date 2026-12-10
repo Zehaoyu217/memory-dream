@@ -1,0 +1,80 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  acceptance:
+    name: acceptance, e2e and graph tags (python ${{ matrix.python }})
+    runs-on: ubuntu-24.04   # ubuntu-latest is 26.04 since 2026-11, which has no Python 3.9 build
+    strategy:
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python3 tests/acceptance.py
+      - run: python3 tests/e2e.py
+      - run: python3 tests/kg_tags.py
+  retrieval:
+    name: model-free retrieval gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python3 tests/retrieval_gate.py bank
+      - run: python3 tests/retrieval_gate.py software
+      - run: python3 tests/retrieval_gate.py bank-index
+      - run: python3 tests/retrieval_gate.py worn
+      - run: python3 tests/retrieval_gate.py flat
+  viewer:
+    name: headless viewer check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save playwright@1.49.1 && npx playwright install --with-deps chromium
+      - run: |
+          cp -R tests/fixture/memory /tmp/w && MEMORY_LLM="python3 $PWD/tests/fake_dreamer.py" python3 skills/memory-dream/scripts/memory.py --root /tmp/w dream
+          node tests/viz_check.js /tmp/w/_dream/graph.html
+          node tests/kg_check.js /tmp/w/_dream/knowledge-graph.html
+      - name: the knowledge graph at 20,000 things and 45,000 links
+        run: |
+          python3 demo/knowledge-graph/make_big.py /tmp/big.json && python3 skills/memory-dream/scripts/graph_page.py /tmp/big.json /tmp/big.html --theme noir
+          node tests/kg_scale.js /tmp/big.html
+  bundle:
+    name: build bundle is fresh
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python3 tests/bundle_refresh.py --check
+  store-postgres:
+    name: PostgreSQL store parity
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: pw
+          POSTGRES_DB: memdream
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install "psycopg[binary]==3.2.9"
+      - run: MEMORY_STORE_URL=postgresql://postgres:pw@127.0.0.1:5432/memdream python3 tests/store_parity.py postgres

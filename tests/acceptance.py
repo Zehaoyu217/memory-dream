@@ -373,15 +373,21 @@ def A15():
     assert "feat-velocity-v2" in E and "feat-velocity-v3" in E
     v2v3 = {n["name"] for n in E["feat-velocity-v2"]["names"]} & {n["name"] for n in E["feat-velocity-v3"]["names"]}
     assert "velocity features" in v2v3
-    reviews = sorted((w.dir / "prompts").glob("*-review.txt"))
-    assert len(reviews) == 1
-    rv = reviews[0].read_text()
-    assert "- risk-tier-cutoffs / risk-tier-cuts:" in rv or "- risk-tier-cuts / risk-tier-cutoffs:" in rv, rv
-    assert "feat-velocity-v2 / feat-velocity-v3" not in rv and "txn" not in rv.split("ENTITY PAIRS", 1)[1]
-    assert "risk-tier" in w.text("ALIASES.md")
+    # two unlike names for one thing are found by the curator, which reads the folder's things together: nothing is
+    # proposed from how two names look, so no pair reaches the review
+    read = sorted((w.dir / "prompts").glob("*-curate.txt"))
+    assert len(read) == 1 and not list((w.dir / "prompts").glob("*-review.txt")), sorted(x.name for x in (w.dir / "prompts").iterdir())
+    cards = read[0].read_text()
+    assert "- risk-tier-cuts (" in cards and "- risk-tier-cutoffs (" in cards and "- feat-velocity-v2 (" in cards, cards[-600:]
+    line = next(ln for ln in w.text("ALIASES.md").split("\n") if "risk-tier" in ln)
+    assert " | why: " in line and " | by: curator " in line, line
+    E = ents(w.graph())
+    assert ("risk-tier-cuts" in E) != ("risk-tier-cutoffs" in E), "the two names are one thing now"
+    assert "feat-velocity-v2" in E and "feat-velocity-v3" in E, "two versions stay two"
     w.run("dream")
-    assert len(list((w.dir / "prompts").glob("*-review.txt"))) == 1, "asked again"
-    return "case fold + surface rule merged for free; v2/v3 never asked; risk-tier asked once → ALIASES.md"
+    assert len(list((w.dir / "prompts").glob("*-curate.txt"))) == 1, "read again"
+    return ("case fold + surface rule merged for free; v2/v3 never joined; risk-tier cuts and cutoffs joined by the curator, "
+            "once, on a line with its reason")
 
 
 def A16():
@@ -730,9 +736,7 @@ def A34():
     g = w.graph()
     assert ("churn-xgb-v2", "other/learned-from", "cards.churn_labels") in rels(g)
     rv = sorted((w.dir / "prompts").glob("*-review.txt"))
-    assert rv, "the entity pair should have caused one review"
-    labels = rv[0].read_text().split("LABELS the indexer used", 1)[1].split("ENTITY PAIRS", 1)[0]
-    assert "none" in labels and "learned-from" not in labels, labels
+    assert not rv, "a label under the bar is not offered, so nothing asks for a review"
     (w.root / "EDGES.md").write_text(w.text("EDGES.md").replace("promote: 5 uses, 5 notes, 2 areas", "promote: 3 uses, 3 notes, 1 area"))
     p = w.dir / "review.json"
     p.write_text(json.dumps({"types": {"learned-from": "new: a model was fit on a labelled dataset; unlike trained-on it names the label source"}}))
@@ -919,7 +923,7 @@ def A41():
     assert "type word" in chk and "warehouse" in chk, chk[:400]
     assert mem.parse_edges(mem.EDGES_SEED)[5]["shape"]["trained-on"] == ("model", "dataset")
     d = w.text("DIGEST.md")
-    assert "decisions, models and plans" in d and "Hedge the EUR swap" in d, d[:600]
+    assert "decisions, designs, models and plans" in d and "Hedge the EUR swap" in d, d[:600]  # digest heads: the kinds marked digest: current
     # the word goes over a lowered bar; the review admits it as a type with a family; the thing takes the type, 0 re-reads
     (w.root / "TYPES.md").write_text(w.text("TYPES.md").replace("promote: 5 uses, 5 notes, 2 areas", "promote: 1 uses, 1 notes, 1 areas"))
     rv = w.dir / "review.json"
@@ -942,8 +946,272 @@ def A41():
     return "KINDS.md/TYPES.md seeded; inc-/risk- kinds from the registry; instrument and counterparty typed, warehouse kept as other/warehouse, the file dropped; review admitted warehouse (family place) with 0 re-reads; a removed type reported as C13, its things keep the word"
 
 
+def A42():
+    """The same question gets the same answer on every run, on every machine and in any company: nothing in it depends
+    on Python's per-process hash seed, on the order grep lists the files in, on whether there is a grep at all, on
+    the files' modification times, or on the other questions of the call."""
+    import contextlib
+    import io
+    w = World(fixture=False)
+    for i in range(7):  # seven projects hold the same experiment and its follow-up: seven equal scores for six seeds
+        (w.root / f"p{i}").mkdir()
+        (w.root / f"p{i}/exp-uplift-{i}.md").write_text(f"# exp-uplift-{i}: the uplift test on the holdout\nChurn fell 3 points on the holdout.\n")
+        (w.root / f"p{i}/fnd-next-{i}.md").write_text(f"---\nfrom: [exp-uplift-{i}]\n---\n# fnd-next-{i}: the campaign was widened to all regions\nDecided in March.\n")
+    (w.root / "prefs").mkdir()
+    (w.root / "reporting").mkdir()
+    (w.root / "prefs/maya-ortiz-colour.md").write_text("# Maya Ortiz wants one focal colour per chart\nGrey for everything else.\n")
+    (w.root / "prefs/maya-ortiz-units.md").write_text("# Maya Ortiz reads retention in points, never in percent\nSay 3 points.\n")
+    (w.root / "reporting/weekly-standup.md").write_text("# The weekly stand-up opens with the cure curves\n"
+                                                       "Maya Ortiz chairs the escalations table afterwards.\n")
+    q_down, q_task, q_other = "What came of the uplift test on the holdout?", "Prepare the materials for the weekly stand-up", \
+        "Who chairs the escalations table?"
+
+    def section(out, q):
+        parts = re.split(r"^## (.*)$", out, flags=re.M)
+        return next(parts[i + 1] for i in range(1, len(parts) - 1, 2) if parts[i] == q)
+
+    def inproc(order, *qs):
+        """ask in this process, with the files of grep's answer listed forwards, backwards or as grep gave them."""
+        orig, buf = mem.grep_lines, io.StringIO()
+        if order:
+            def listed(r, pats, areas=None):
+                h = orig(r, pats, areas)
+                return {k: h[k] for k in sorted(h, reverse=order == "desc")}
+            mem.grep_lines = listed
+        try:
+            with contextlib.redirect_stdout(buf):
+                mem.main(["ask", "--root", str(w.root), *qs])
+        finally:
+            mem.grep_lines = orig
+        return buf.getvalue()
+
+    # the hash seed: three processes, one answer
+    seeds = [w.run("ask", q_down, q_task, q_other, model=False, env={"PYTHONHASHSEED": s}) for s in ("1", "2", "3")]
+    assert seeds[0] == seeds[1] == seeds[2], "ask printed differently under another PYTHONHASHSEED"
+    # the file order: seven notes score the same and six are followed down their lineage, so the eighth note printed is
+    # the follow-up of whichever six came first — by path, not by where the filesystem happened to list them
+    fwd, back, native = inproc("asc", q_down), inproc("desc", q_down), inproc("", q_down)
+    heads = re.findall(r"^▸ (\S+)", section(fwd, q_down), flags=re.M)
+    assert all(f"p{i}/exp-uplift-{i}.md" in heads for i in range(7)) and "p0/fnd-next-0.md" in heads, heads
+    assert fwd == back == native, "ask printed differently when grep listed the files in another order"
+    # the company: a line that only the other question matched names Maya Ortiz; the task asked alone must get the
+    # same preferences as the task asked beside it
+    alone, beside = section(inproc("", q_task), q_task), section(inproc("", q_task, q_other), q_task)
+    prefs = [sorted(h for h in re.findall(r"^▸ (\S+)", s, flags=re.M) if h.startswith("prefs/")) for s in (alone, beside)]
+    assert prefs[0] == prefs[1], f"a task's preferences changed with the other question of the call: {prefs}"
+    # no grep on the machine: the Python matcher must give the same answer, registries left out as with grep
+    w.run("dream", model=False)  # writes the registries: EDGES.md names the link types, evaluated-on among them
+    q_reg = "Which notes are evaluated-on the holdout?"
+    with_grep, without = (w.run("ask", q_down, q_reg, model=False, env=e) for e in ({}, {"PATH": str(w.dir / "no-such-bin")}))
+    assert "evaluated-on" in w.text("EDGES.md") and "EDGES.md" not in with_grep and "p0/exp-uplift-0.md" in section(with_grep, q_reg), with_grep
+    assert with_grep == without, "ask printed differently without grep"
+    # the files' modification times: a clone keeps none, so two notes that tie for a thing's headline must not be told
+    # apart by which file is newer
+    picked = []
+    for newest in ("a", "b"):
+        w2 = World(fixture=False)
+        (w2.root / "fin").mkdir()
+        for s in ("a", "b"):
+            f = w2.root / f"fin/risk-{s}.md"
+            f.write_text(f"---\nupdated: 2026-03-02\n---\n# Risk {s}: exposure through the EUR swap 5y\nSee the desk note.\n")
+            os.utime(f, (1_790_000_000 + (s == newest), 1_790_000_000 + (s == newest)))
+        w2.inject({f"risk-{s}": {"kind": "risk", "entities": [{"id": "eur-swap-5y", "type": "instrument", "as": ["EUR swap 5y"]}],
+                                 "relations": [], "refs": []} for s in ("a", "b")})
+        w2.run("dream")
+        picked.append(ents(w2.graph())["eur-swap-5y"]["headline"])
+    assert picked == ["fin/risk-a.md"] * 2, f"a thing's headline followed the newer file: {picked}"
+    return ("7 equal notes for 6 seeds: one answer under hash seeds 1–3, with grep's files listed forwards, backwards and as found, "
+            "and with no grep at all; a task keeps its preferences beside another question; a headline does not follow the newer file")
+
+
+def A43():
+    """A reader that leaves early (`memory.py check | head`) ends the run quietly: exit 0, nothing on stderr — whether
+    the pipe closes before the last flush (a short answer) or in the middle of a long one."""
+    w = World()
+    w.run("dream")
+    qs = ["what do we know about feat-velocity-v2?", "what came of exp-014?", "which dataset feeds the churn model?",
+          "who owns cards.txn_daily?", "what is the current risk tier cutoff?", "why was the velocity feature replaced?",
+          "what is recall at 10 on the holdout?", "what happened to the post-period leak?", "what is in the log for March?",
+          "what did the backfill change?"]
+    sizes = {}
+    for name, args in (("check", ["check"]), ("ask", ["ask", *qs])):
+        sizes[name] = len(w.run(*args, model=False).encode())
+        rd, wr = os.pipe()
+        os.close(rd)  # nobody reads: the first write to this pipe fails
+        try:
+            p = subprocess.run([sys.executable, str(MEM), "--root", str(w.root), *args], stdout=wr, stderr=subprocess.PIPE, text=True, env=w.env)
+        finally:
+            os.close(wr)
+        assert p.returncode == 0 and not p.stderr, f"{name} into a closed pipe: exit {p.returncode}\n{p.stderr[-400:]}"
+    assert sizes["check"] < 8192 < sizes["ask"], sizes  # one answer shorter than Python's buffer, one longer: both paths
+    return f"check ({sizes['check']} bytes, flushed at exit) and ask ({sizes['ask']} bytes, flushed mid-way) into a closed pipe: exit 0, stderr empty"
+
+
+def extra(w, answers):
+    """What the fake keeper is to read for some notes: {stem: {"tags": [...], "kind": "other: …"}}."""
+    p = w.dir / "extra.json"
+    p.write_text(json.dumps(answers))
+    w.env["FAKE_EXTRA"] = str(p)
+
+
+def tag_notes(w, stems, *tags):
+    """Write tags into notes' frontmatter, as a person would."""
+    for s in stems:
+        t = w.text(P + s + ".md")
+        (w.root / P / f"{s}.md").write_text(t.replace("---\n", f"---\ntags: [{', '.join(tags)}]\n", 1) if t.startswith("---\n")
+                                            else f"---\ntags: [{', '.join(tags)}]\n---\n" + t)
+
+
+def reads(w):
+    return len(w.calls("extract")) + len(w.calls("packet"))
+
+
+LEAK = ("leak-hypothesis", "exp-017-leak-check", "post-period-leak")
+
+
+def A44():
+    """Tags ride the one vocabulary loop: words the keepers read for notes (other: <word>) are counted; over the bar
+    the review is asked; its new tag is written to TAGS.md marked proposed; the notes carry it at once with no new
+    reading; the next reading's prompt lists it; ask finds the notes by it. Keepers are asked for tags only once
+    TAGS.md lists one: an empty list costs the readings nothing."""
+    w0 = World()
+    w0.env["FAKE_SAVE"] = str(w0.dir / "prompts")
+    w0.run("dream")
+    first = sorted((w0.dir / "prompts").glob("*-extract.txt"))[0].read_text()
+    assert "TAGS:" not in first and '"tags"' not in first and "Last, tags" not in first, first[:600]
+    w = World()
+    w.env["FAKE_SAVE"] = str(w.dir / "prompts")
+    (w.root / "TAGS.md").write_text(mem.TAGS_HEAD + "- regulation: a rule a regulator sets, and what the work must do to meet it\n")
+    extra(w, {s: {"tags": ["other: leakage"]} for s in LEAK})
+    rv = w.dir / "review.json"
+    rv.write_text(json.dumps({"tags": {"leakage": "new: a feature that carries information from after the moment it is used"}}))
+    out = w.run("dream", env={"FAKE_REVIEW": str(rv)})
+    assert re.search(r"^- leakage \(proposed \d{4}-\d\d-\d\d\): a feature that carries", w.text("TAGS.md"), re.M), w.text("TAGS.md")
+    assert "1 new tag" in out and "new type" not in out, out
+    g = w.graph()
+    assert sorted(g["tags"].get("leakage", [])) == sorted(P + s + ".md" for s in LEAK), g["tags"]
+    assert not g["proposed_tags"], g["proposed_tags"]
+    n = reads(w)
+    (w.root / P / "leak-followup.md").write_text("# Leak follow-up\nThe post-period window is gone from velocity v3.\n")
+    w.run("dream")
+    assert reads(w) == n + 1, (reads(w), n)
+    last = sorted((w.dir / "prompts").glob("*-extract.txt"))[-1].read_text()
+    assert "leak-followup" in last and "- leakage (proposed" in last.split("TAGS:", 1)[1].split("KNOWN:", 1)[0], last[:400]
+    assert '"tags": []' in last and "Last, tags" in last, last[:600]
+    out = w.run("ask", "--list", "--tag", "leakage")
+    assert all(s in out for s in LEAK), out
+    return ("no tag in TAGS.md: the reading prompt says nothing of tags; with one: 3 notes read other: leakage → over the tag bar "
+            "3/3/1 → review new → TAGS.md line (proposed), the 3 notes carry it with 0 re-reads; the next reading's prompt lists it; ask --tag finds them")
+
+
+def A45():
+    """A word the review keeps as a plain word is remembered (keep: word ×uses) and not asked again while it is no more
+    common than it was; once its uses double it is offered again. The same for every vocabulary."""
+    w = World()
+    first = ("ds-churn-labels", "exp-011-baseline", "churn-xgb-v2")
+    extra(w, {s: {"tags": ["other: churn-labels"]} for s in first})
+    w.run("dream")
+    assert re.search(r"^keep: .*churn-labels ×3 \(\d{4}-\d\d-\d\d\)", w.text("TAGS.md"), re.M), w.text("TAGS.md")
+    asked = len(w.calls("review"))
+    (w.root / P / "q-churn-drivers.md").write_text(w.text(P + "q-churn-drivers.md") + "\nStill open after the backfill.\n")
+    w.run("dream")
+    assert len(w.calls("review")) == asked, "a kept word was asked again at the same uses"
+    more = ("churn-xgb-v3", "dec-retrain-cadence", "exp-019-recall")
+    extra(w, {s: {"tags": ["other: churn-labels"]} for s in first + more})
+    for s in more:                                           # read again, now with the word
+        (w.root / P / f"{s}.md").write_text(w.text(P + s + ".md") + "\n")
+    w.run("dream")
+    assert len(w.calls("review")) == asked + 1, "uses doubled: offered again"
+    return "churn-labels ×3 answered label → `keep: churn-labels ×3`; a rerun at 3 uses asks nothing; at 6 uses it is offered again"
+
+
+def A46():
+    """A tag written in notes but missing from TAGS.md goes through the same gate; the review maps it by meaning onto
+    the tag it means: the notes count under that tag, the report (C17) goes, and nothing is read again."""
+    w = World()
+    (w.root / "TAGS.md").write_text(mem.TAGS_HEAD + "- leakage: a feature that carries information from after the moment it is used\n")
+    w.run("dream")
+    tag_notes(w, LEAK, "target-leak")
+    rv = w.dir / "review.json"
+    rv.write_text(json.dumps({"tags": {"target-leak": "alias leakage"}}))
+    n = reads(w)
+    out = w.run("dream", env={"FAKE_REVIEW": str(rv)})
+    assert "1 tag mapped" in out, out
+    assert re.search(r"^- leakage: .*\| aka: target-leak", w.text("TAGS.md"), re.M), w.text("TAGS.md")
+    g = w.graph()
+    assert sorted(g["tags"].get("leakage", [])) == sorted(P + s + ".md" for s in LEAK) and "target-leak" not in g["tags"], g["tags"]
+    assert not any(c["code"] == "C17" for c in g["checks"]), [c["msg"] for c in g["checks"] if c["code"] == "C17"]
+    assert reads(w) == n + len(LEAK), (reads(w), n)          # the three edited notes only
+    t = w.text("TAGS.md").replace("| aka: target-leak", "| aka: target-leak | family: data-quality")
+    (w.root / "TAGS.md").write_text(t + "- data-quality: whether the data can be trusted for what it is used for\n")
+    kg = mem.kg_data(w.root, w.graph())
+    vals = {v for th in kg["things"] for v in ([th["tags"].get("tag")] if isinstance(th["tags"].get("tag"), str) else th["tags"].get("tag") or [])}
+    assert "data-quality/leakage" in vals, vals
+    return "target-leak written on 3 notes, not in TAGS.md → review alias leakage (by meaning) → aka written, notes under leakage, C17 gone; family: puts it under data-quality on the graph"
+
+
+def A47():
+    """Kinds ride the same loop: a kind word the keepers give notes (other: postmortem) is counted and offered over the
+    bar; the review's new kind, with its family, takes those notes with no new reading, and its role comes from the
+    family's."""
+    w = World()
+    (w.root / "KINDS.md").write_text(mem.KINDS_SEED.replace("\ngeneral: ", "\npromote: 2 uses, 2 notes, 1 area\ngeneral: ", 1))
+    extra(w, {s: {"kind": "other: postmortem"} for s in ("leak-hypothesis", "post-period-leak")})
+    rv = w.dir / "review.json"
+    rv.write_text(json.dumps({"kinds": {"postmortem": "new: an account of what went wrong and what was learned | family: finding"}}))
+    out = w.run("dream", env={"FAKE_REVIEW": str(rv)})
+    assert "1 new kind" in out, out
+    assert re.search(r"^- postmortem \(proposed \d{4}-\d\d-\d\d\): an account .*\| family: finding", w.text("KINDS.md"), re.M), w.text("KINDS.md")
+    g = w.graph()
+    kinds = {n["path"]: n["kind"] for n in g["notes"]}
+    assert kinds[P + "leak-hypothesis.md"] == kinds[P + "post-period-leak.md"] == "postmortem", kinds
+    role = mem.parse_kinds(w.text("KINDS.md"))["kinds"]["postmortem"]["role"]
+    assert role == "evidence", role
+    return "2 notes read other: postmortem → review new (family finding) → KINDS.md line (proposed), both notes kinded postmortem with 0 re-reads, role evidence from finding"
+
+
+def A48():
+    """Who is the same is decided by evidence, never by a name alone: the curator's card of a thing says what its own
+    note says it is and what the notes link it to; a join of two things a note links is refused, whatever the
+    answer says, and both stay things."""
+    w = World()
+    w.env["FAKE_SAVE"] = str(w.dir / "prompts")
+    cur = w.dir / "curate.json"
+    cur.write_text(json.dumps([{"ids": ["cards.churn_labels", "cards.txn_daily"], "why": "both are the cards tables"}]))
+    w.run("dream", env={"FAKE_CURATE": str(cur)})
+    cp = [p.read_text() for p in sorted((w.dir / "prompts").glob("*-curate.txt"))]
+    assert cp, "no curator prompt"
+    card = {m.group(1): m.group(0) for m in re.finditer(r"^- (\S+) \(.*$", cp[0], re.M)}
+    assert 'is: "churn-xgb-v2: XGBoost' in card["churn-xgb-v2"] and "links: evaluated-on → holdout-2025q4" in card["churn-xgb-v2"], card["churn-xgb-v2"]
+    assert "← churn-xgb-v2" in card["cards.churn_labels"] and card["cards.churn_labels"].count("; ") >= 2, card["cards.churn_labels"]
+    assert "cards.txn_daily" not in w.text("ALIASES.md"), w.text("ALIASES.md")
+    E = ents(w.graph())
+    assert "cards.churn_labels" in E and "cards.txn_daily" in E
+    return "cards carry is: (the thing's own note) and links: (→ from it, ← to it); the curator's join of cards.churn_labels and cards.txn_daily, which a note links (uses), refused"
+
+
+def A49():
+    """Two things a note links are two things, for every way names are joined: the merge's surface-form rule does not
+    join them; a person's line of ALIASES.md does, and the link is then reported (C19) with what undoes it."""
+    occ = [("a.md", {"id": "velocity-features", "type": "feature", "as": ["velocity features", "feat-velocity-v3"], "lines": [3]}),
+           ("c.md", {"id": "velocity-features", "type": "feature", "as": ["velocity features"], "lines": [2]}),
+           ("b.md", {"id": "feat-velocity-v3", "type": "feature", "as": ["feat-velocity-v3"], "lines": [2]}),
+           ("d.md", {"id": "feat-velocity-v3", "type": "feature", "as": ["feat-velocity-v3"], "lines": [4]})]
+    joined = mem.merge_entities(occ, [], set())[0]
+    st = Counter()
+    apart = mem.merge_entities(occ, [], set(), stats=st, linked=mem.read_links([("velocity-features", "feat-velocity-v3")]))[0]
+    assert len(joined) == 1 and len(apart) == 2 and st["refused_linked"] == 1, (list(joined), list(apart), st)
+    w = World()
+    w.run("dream")
+    (w.root / "ALIASES.md").write_text(w.text("ALIASES.md").rstrip("\n") + "\n- cards.churn_labels = cards.txn_daily | why: one cards table\n")
+    c19 = [c["msg"] for c in w.graph()["checks"] if c["code"] == "C19"]
+    assert len(c19) == 1 and "'cards.churn_labels' and 'cards.txn_daily'" in c19[0] and "not: cards.churn_labels / cards.txn_daily" in c19[0], c19
+    return f"surface rule: 1 thing without the link, 2 with it (refused_linked 1); a person's join of two linked tables → C19: {c19[0][:110]}…"
+
+
 TESTS = [A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A24,
-         A25, A26, A27, A28, A29, A30, A31, A32, A33, A34, A35, A36, A37, A38, A39, A40, A41]
+         A25, A26, A27, A28, A29, A30, A31, A32, A33, A34, A35, A36, A37, A38, A39, A40, A41, A42, A43,
+         A44, A45, A46, A47, A48, A49]
 
 
 def main():

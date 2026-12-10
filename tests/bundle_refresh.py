@@ -8,6 +8,7 @@ import importlib.util
 import json
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -73,7 +74,10 @@ def main():
                  f" every agent reads, so its wording is part of the contract (achievement per word)._\n\n"
                  + fenced((ROOT / "skills/memory-dream/SKILL.md").read_text(), "markdown")
                  + "\n`skills/memory-dream/agents/memory-dreamer.md` (the helper agent for the no-API-key path):\n\n"
-                 + fenced((ROOT / "skills/memory-dream/agents/memory-dreamer.md").read_text(), "markdown"))
+                 + fenced((ROOT / "skills/memory-dream/agents/memory-dreamer.md").read_text(), "markdown")
+                 + "".join(f"\n`skills/memory-dream/guides/{g}` (an optional guide SKILL.md points to):\n\n"
+                           + fenced((ROOT / "skills/memory-dream/guides" / g).read_text(), "markdown")
+                           for g in ("vocabulary.md", "scenarios.md", "knowledge-graph.md")))
     parts.append(f"\n{SPLIT}\n\n## Appendix B — the graph contract, verbatim: `.specs/memory-dream/CONTRACT.md`\n\n"
                  f"_Part 6 · copied at commit {sha}. Schema {tables.get('SCHEMA')}; `memory.py check` validates against it (A38)._\n\n"
                  + shift_headings((ROOT / ".specs/memory-dream/CONTRACT.md").read_text(), 1) + "\n")
@@ -117,7 +121,8 @@ _Part 9 · the shapes `eval/` reads and writes, so a rebuilt eval can be compare
   a `Sources:` line and `Tool calls for this question: n`; last lines `Total tool calls in this task: n` and
   `Minutes spent: n`.
 - **Judge** (`eval/judge.py <batch> <answers.md>` → `eval/agent/judge-<cell>-<arm>-<batch>.json`):
-  `{{"<answers.md>": {{"correct": n, "partial": n, "wrong": n, "verdicts": {{"Q1": {{"v": "correct|partial|wrong", "why": "…"}}}}}}}}`.
+  `{{"<answers.md>": {{"correct": n, "partial": n, "wrong": n, "verdicts": {{"Q1": {{"v": "correct|partial|wrong", "why": "…"}}}}}}}}`,
+  keyed by the answers file's name, never its path.
 - **Usage** (`eval/a21/extract.py <out_dir> name=<transcript.jsonl>` → one line in `eval/agent/usage-<cell>.jsonl`):
   `{{"run", "tool_calls", "requests", "input", "cache_read", "cache_write", "output", "total"}}`; cost units weight
   fresh input 1, cache read 0.1, cache write 1.25, output 5.
@@ -132,7 +137,15 @@ _Part 9 · the shapes `eval/` reads and writes, so a rebuilt eval can be compare
   "extract|review", "cost", "ms", "in", "fresh", "cached", "cache_write", "out", "static", "error"}}`.
 """
     parts.append(e)
-    BUNDLE.write_text("".join(parts).rstrip() + "\n")
+    new = "".join(parts).rstrip() + "\n"
+    if "--check" in sys.argv:  # CI: the committed bundle must match its sources (the commit stamps are ignored)
+        strip = lambda t: re.sub(r"(copied|extracted) at commit [0-9a-f]*", r"\1 at commit", t)  # noqa: E731
+        if strip(BUNDLE.read_text()) != strip(new):
+            print("bundle: STALE — run python3 tests/bundle_refresh.py and commit online-build-bundle.md")
+            sys.exit(1)
+        print("bundle: fresh")
+        return
+    BUNDLE.write_text(new)
     out = BUNDLE.read_text()
     print(f"bundle: {len(out.splitlines())} lines · {out.count(SPLIT)} split markers · appendices from commit {sha}")
 

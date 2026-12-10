@@ -5,8 +5,15 @@ Prompt on stdin, JSON on stdout, like `claude -p`. Answers extraction and review
 from a hand-written oracle. Knobs (env):
   FAKE_LOG     append one line per call: "<kind> <note path or ->"
   FAKE_INJECT  JSON file {note stem: raw answer text} returned verbatim instead of the oracle
-  FAKE_REVIEW  JSON file {"types": {...}, "entities": {...}, "conflicts": {...}, "etypes": {...}} overriding review answers
+  FAKE_REVIEW  JSON file {"types": {...}, "entities": {...}, "conflicts": {...}, "etypes": {...}, "kinds": {...},
+               "tags": {...}} overriding review answers (every word not named is answered "label")
+  FAKE_EXTRA   JSON file {note stem: {field: value}} merged into that note's reading (tags, a kind word)
   FAKE_SAVE    directory: save every prompt there (NNN-<kind>.txt)
+  FAKE_CURATE  JSON file with the curator's `same` list, returned in place of the oracle's
+  FAKE_SKIP    packets only: note stems, comma-separated, whose line is left out of the answer
+  FAKE_CUT     packets only: the answer's last line is cut in half, as an answer that ran out of room is
+
+A packet (`dream --packets`, many notes in one prompt) is answered with one line of JSON per note.
 """
 import json
 import os
@@ -116,8 +123,11 @@ def extraction(path, text):
         if len(r) > 4:
             d["def"] = r[4]
         rels.append(d)
-    return {"kind": o["kind"], "summary": o.get("summary", title), "entities": list(ents.values()),
-            "relations": rels, "refs": o.get("refs", [])}
+    ans = {"kind": o["kind"], "summary": o.get("summary", title), "entities": list(ents.values()),
+           "relations": rels, "refs": o.get("refs", [])}
+    extra = json.load(open(os.environ["FAKE_EXTRA"])) if os.environ.get("FAKE_EXTRA") else {}
+    ans.update(extra.get(stem, {}))  # FAKE_EXTRA {stem: {"tags": [...], "kind": "other: …"}}: what a test wants read
+    return ans
 
 
 def review(prompt):
@@ -130,13 +140,19 @@ def review(prompt):
         ents[f"{a} / {b}"] = "same" if frozenset((a, b)) in SAME else "different"
     conf_only = conf_sec.split("THING TYPES", 1)[0]
     conflicts = {f"{a} / {b}": "unsure" for a, b in re.findall(r"^- (\S+) / (\S+):", conf_only, re.M)}
-    words_sec = (prompt.split("TYPE WORDS the indexer used", 1) + [""])[1].split("Reply with JSON", 1)[0]
+    words_sec = (prompt.split("TYPE WORDS the indexer used", 1) + [""])[1].split("NOTE KINDS", 1)[0].split("Reply with JSON", 1)[0]
     etypes = {m: "label" for m in re.findall(r"^- ([\w.-]+): ", words_sec, re.M)}
+    kinds_sec = (prompt.split("KIND WORDS the indexer gave", 1) + [""])[1].split("TAGS, themes", 1)[0]
+    kinds = {m: "label" for m in re.findall(r"^- ([\w.-]+): ", kinds_sec, re.M)}
+    tags_sec = (prompt.split("TAG WORDS that notes", 1) + [""])[1].split("Reply with JSON", 1)[0]
+    tags = {m: "label" for m in re.findall(r"^- ([\w.-]+): ", tags_sec, re.M)}
     types.update(over.get("types", {}))
     ents.update(over.get("entities", {}))
     conflicts.update(over.get("conflicts", {}))
     etypes.update(over.get("etypes", {}))
-    return {"types": types, "entities": ents, "conflicts": conflicts, "etypes": etypes}
+    kinds.update(over.get("kinds", {}))
+    tags.update(over.get("tags", {}))
+    return {"types": types, "entities": ents, "conflicts": conflicts, "etypes": etypes, "kinds": kinds, "tags": tags}
 
 
 def main():
@@ -147,6 +163,51 @@ def main():
         kind, stem = "extract", path.rsplit("/", 1)[-1][:-3]
         inject = json.load(open(os.environ["FAKE_INJECT"])) if os.environ.get("FAKE_INJECT") else {}
         out = inject[stem] if stem in inject else json.dumps(extraction(path, text))
+    elif prompt.startswith("Index each memory note"):
+        parts = re.split(r"^NOTE ([0-9a-f]{12}) (\S+):\n", prompt, flags=re.M)  # rules, then (id, path, text) per note
+        skip = set(filter(None, os.environ.get("FAKE_SKIP", "").split(",")))
+        lines = [json.dumps({"note": parts[i], **extraction(parts[i + 1], parts[i + 2])}) for i in range(1, len(parts), 3)
+                 if parts[i + 1].rsplit("/", 1)[-1][:-3] not in skip]
+        if os.environ.get("FAKE_CUT") and lines:
+            lines[-1] = lines[-1][:len(lines[-1]) // 2]
+        kind, path, out = "packet", str((len(parts) - 1) // 3), "\n".join(lines)
+    elif prompt.startswith("Notes of a work memory say in their own words"):
+        # the second reading: every member of each line, with its own words; the note is the one of the folder whose
+        # file name the words have, or whose first line shares two words of four letters with them
+        folder = dict(re.findall(r"^(\S+): (.*)$", prompt.split("\nFOLDER", 1)[1].split("\nLINES", 1)[0], re.M))
+        ans = {}
+        for num, verb, text in re.findall(r"^(\d+) · \S+ · (builds on|replaces) · (.*)$", prompt.split("\nLINES", 1)[1], re.M):
+            ans[num] = []
+            for part in re.findall(r"(?i)\b" + verb + r"\s+(.+?)(?:\.(?:\s|$)|$)", text):
+                for words in re.split(r",\s+|\s+and\s+", part):
+                    words = words.strip()
+                    said = set(re.findall(r"[a-z]{4,}", words.lower()))
+                    exact = [f for f in folder if re.search(r"(?<![\w-])" + re.escape(f) + r"(?![\w-])", words)]
+                    best = max(folder, key=lambda f: (len(said & set(re.findall(r"[a-z]{4,}", folder[f].lower()))), f), default=None)
+                    hit = best and len(said & set(re.findall(r"[a-z]{4,}", folder[best].lower()))) >= 2
+                    if words:
+                        ans[num].append({"words": words, "note": exact[0] if exact else best if hit else None})
+        kind, path, out = "place", "-", json.dumps(ans)
+    elif prompt.startswith("A note of a work memory says, in a line of its own"):
+        # the third reading: the candidate whose name and first lines share two words of four letters with the item's words
+        ans = {}
+        for block in re.split(r"\n(?=\d+ · )", prompt.split("ITEMS:\n", 1)[1].split("\nReply with JSON", 1)[0]):
+            m = re.match(r"(\d+) · \S+ (?:builds on|replaces) «(.*?)»", block)
+            if not m:
+                continue
+            said = set(re.findall(r"[a-z]{4,}", m.group(2).lower()))
+            best = None
+            for c in re.findall(r"^   - (\S+): (.*)$", block, re.M):
+                if len(said & set(re.findall(r"[a-z]{4,}", c[1].lower()))) >= 2:
+                    best = best or c[0]
+            ans[m.group(1)] = best
+        kind, path, out = "choose", "-", json.dumps(ans)
+    elif prompt.startswith("You keep the names of things"):
+        ids = set(re.findall(r"^- (\S+) \(", prompt, re.M))
+        over = json.load(open(os.environ["FAKE_CURATE"])) if os.environ.get("FAKE_CURATE") else None
+        same = over if over is not None else [{"ids": sorted(p), "why": "the notes use both for the cut-offs between risk tiers"}
+                                              for p in SAME if p <= ids]
+        kind, path, out = "curate", "-", json.dumps({"same": same})
     elif prompt.startswith("You keep the vocabulary"):
         kind, path, out = "review", "-", json.dumps(review(prompt))
     else:

@@ -1,6 +1,1465 @@
 # memory-dream v0.4 — results
 
-2026-10-30 (round 4: 2026-10-31) · built from the "Memory" email spec (`build-spec.md`) · macOS, Python 3.9.6, Claude Code 2.1.314.
+2026-10-30 (round 4: 2026-10-31; phase I: 2026-11-02; phases J to N: 2026-11-11; phase O on: 2026-11-12; phase T: 2026-11-14) · built from the "Memory" email spec (`build-spec.md`) · macOS, Python 3.9.6, Claude Code 2.1.314.
+
+# Phase T (2026-11-14) — one rule for every vocabulary, tags read by the keepers, identity by evidence
+
+What changed: kinds, types, links and tags follow one rule (counted, offered over a bar within a budget, one review,
+admitted by code, `keep:` for a word kept as a word, probation), tags and a kind word come in the keepers' readings,
+and the curator and the review judge identity from one card per thing (what its note says it is, what it is linked
+to) with two things a note links never joined. Tested with the fake keeper (A44–A49, 46/46) and with Haiku on the
+fixture (30 notes; `tests/real_model.py a3`, effort low, one run a row, $0.02–0.05 a run, $0.28 in all):
+
+| reading prompt | things read | links read | dropped (C4) | true things found | tags |
+|---|---|---|---|---|---|
+| before (23e9cae), run 1 | 150 | 104 | 0 | 15 of 20 | — |
+| before, run 2 | 149 | 102 | 6 | 15 | — |
+| tags asked second in the reply, run 1 | 121 | 66 | 5 | 16 | 25 notes; the review admitted `churn`, the subject of the only folder |
+| the same, "[] for most notes", the review shown the areas by name | 117 | 74 | 9 | 15 | 4 notes; one tag, `leakage` |
+| tags asked last, short rule, run 1 | 136 | 91 | 15 | 14 | 12 notes, one-off words, none over the bar |
+| the same, run 2 | 142 | 99 | 4 | 14 | 12 notes, one-off words (one of them the folder's name) |
+| no tag in TAGS.md: not asked (one sentence from before) | 144 | 89 | 8 | 16 | — |
+
+Asked second, tags cost a third of the links, in both runs. Asked last, the loss is within what one prompt varies by
+from run to run (89 to 104 links). With nothing listed the keepers gave scattered words that never reach a bar. So a
+memory whose TAGS.md lists no tag is not asked for tags at all; its tags start from the `tags:` lines writers give,
+which the gate counts and offers like any word, and once TAGS.md has a line the keepers are shown the list and asked
+last. Shown which areas a word is used in, the review dropped the folder's subject (`churn` in `churn-2026`) and kept
+`leakage` with a definition that says how it differs. Things merged as well as before: ratio 1.0, no split, in every
+run.
+
+# Phase S (2026-11-12) — step 2: what a cheap reader costs, a bank that grep cannot read exactly, the arms on it, and the same in one folder under a 100K window
+
+Step 1 needed no model. Step 2 spends on Haiku 5.5, through `claude -p --model haiku` with no tools and no settings
+(`tests/haiku_cmd.py`): $0.10 and $0.50 a million tokens in and out, about 3,700 tokens of the CLI's own in every
+call, most of them cached after the first.
+
+## S1 — a packet against one call a note, read by Haiku 5.5 (`eval/packets_probe.py`)
+
+Phase P built packets and estimated them from sizes. Here the same 300 notes of the bank (ten project folders) were
+read by `claude -p --model haiku` four ways on one day, each compared with the others and with the readings on file
+from 2026-11-02.
+
+```bash
+python3 eval/packets_probe.py prepare <dreamed bank-index world> <work> --areas 10
+MEMORY_LLM="python3 tests/haiku_cmd.py" DREAM_COST_LOG=<work>/single.jsonl  memory.py --root <work>/single/memory  dream -j 8
+MEMORY_LLM="python3 tests/haiku_cmd.py" DREAM_COST_LOG=<work>/packets.jsonl memory.py --root <work>/packets/memory dream --packets -j 6
+python3 eval/packets_probe.py compare <work>
+```
+
+| read | calls | $ a note | output tokens a note | model seconds a note | things kept a note | links kept a note |
+|---|---|---|---|---|---|---|
+| one call a note | 300 | 0.00146 | 1,423 | 6.6 | 6.11 | 4.48 |
+| packets of 6 (`MEMORY_PACKET=60000,3000`) | 56 | 0.00120 | 1,750 | 6.7 | 4.76 | 2.91 |
+| packets of 12 (`60000,6000`) | 28 | 0.00090 | 1,463 | 5.1 | 4.31 | 2.49 |
+| packets of 24 (the default limits) | 13 | 0.00058 | 946 | 3.1 | 3.67 | 1.93 |
+| on file, one call a note on 2026-11-02 | | 0.0016 | | | 5.48 | 3.81 |
+
+- **A packet is cheaper and reads thinner, from the first note that shares a call.** At 24 notes a call the price is
+  0.4 of a single call's and the reading holds 0.60 of the things and 0.43 of the links. At 6 notes a call the price
+  is 0.82 and the reading holds 0.78 and 0.65. No size keeps the yield.
+- **It is thin all over, not tired at the end.** By quarter of the packet the things and links kept, as a share of
+  the same note read alone, are 0.53, 0.53, 0.58 and 0.64. What goes first is what a note mentions in passing
+  (terms 26% kept, documents 21%, teams 18%, `part-of` links 9%); models, datasets and features keep 69% to 78%,
+  `uses` links 46%.
+- **Every call answered.** 300 of 300 notes got their line in each packet run; no answer was cut off and none had to
+  be asked again.
+- **Most of the money is thinking, and the command cannot turn it off.** On one packet replayed, 9,074 of 17,476
+  output tokens were thinking; over the runs it is 1,000 to 1,250 tokens a note. `--effort low` is the lowest the CLI
+  takes; without it the same packet cost twice as much. A command that calls the API with thinking off would cut
+  the price again, and nobody has measured what that does to the reading.
+- **Two readings of one note agree on half of it.** Today's single calls and the ones on file name the same things
+  at 0.52 (Jaccard, a note) and link the same pairs at 0.28. The two arms of today agree at 0.43 and 0.24. So a
+  reading is a sample, not a measurement, and no count of things says which reading is better; what counts is what
+  retrieval does with it, which S3 measures on lineage.
+- **The estimate of phase P was low by half.** It took a reading for 3.2 times its note and no thinking: 135,000
+  output tokens for these 300 notes, where the packets wrote 284,000 and the single calls 427,000.
+
+So one call a note stays the default with a command. Packets are for where calls are the scarce thing: a helper
+agent that carries 35,000 tokens into every request, or a first pass over a large base that is read again later.
+
+## S2 — the worn bank: the same notes, as people who keep no frontmatter would write them (`eval/hard/`)
+
+Phase L ended on a limit: on the bank grep is already exact, so nothing there can show a memory being the more
+accurate. This is why. Of the bank's 2,213 `from` links, 737 are stated in the note's prose by the other note's id,
+366 by another name, and 1,110, half of them, nowhere but on the `from:` line; 104 of the 216 `supersedes` links
+likewise. The frontmatter is a line that states every link by id, and an agent with a shell reads it exactly: asked
+ten linkage questions, Haiku with grep wrote four small scripts that load every note's `from:` line into a table
+and walk it.
+
+The worn bank is the same 1,677 notes with those two lines gone and the same thing said in a closing sentence:
+
+```
+Builds on the aml analyst dispositions dataset, feat-aml-new-counterparty and feat-aml-structuring-v1.
+Replaces fraud26-gbm-v2.
+```
+
+Each other note is named by its id (with its folder when it is in another one, as the bank wrote it), or, inside
+one folder and for 35% of the links, by the short phrase a colleague would use for it. The phrases were written
+once by Haiku from the notes' titles, one call a folder (`eval/hard/handles.py`: 1,360 of 1,524 notes got one, 47
+calls, $0.07; a phrase that held the note's id or was not unique in its folder was refused). Nothing else in a note
+changes and no note moves. Every link is still stated, once, as a link: what is lost is the fixed place and, for a
+third of them, the id.
+
+```bash
+python3 eval/hard/make_hard.py <dreamed tidy bank> <out>          # no model: the notes and truth.json, the answer key
+python3 eval/hard/lineage_score.py <dreamed worn memory> <out>/truth.json
+```
+
+| the 2,429 links of the worn bank | stated by its id | by its id, with its folder | by a phrase |
+|---|---|---|---|
+| `from` | 1,432 | 70 | 711 |
+| `supersedes` | 121 | 48 | 47 |
+
+A memory of it built with no model holds no lineage at all. It knows that 81% of the linked pairs name each other
+(the ids written in the prose become mentions), and for 419 `from` links it holds nothing.
+
+## S3 — a keeper reads the links out of the prose (`lineage_as_read`, `eval/hard/lineage_score.py`)
+
+A reading has two more lists: `built_on` and `replaces`, what the note itself says it builds on and what it
+replaces, each with the note's own words. The script keeps an item whose words are in the note, places what it
+names (a note by path or file name, the note's own folder first; else the home note of the thing of that name) and
+adds a `from` or `supersedes` edge marked `by: "reading"`. Frontmatter and `CONFLICTS.md` win. So that a keeper can
+name the note a phrase means, both prompts carry the folder's notes as `file name: first line`.
+
+A pilot first, on the 300 notes of ten folders of the worn bank, each way of reading on its own copy:
+
+| read by Haiku 5.5 | `from` links held as lineage, of 557 | of the 189 stated by a phrase | `supersedes`, of 35 | lineage edges that are true | $ a note | things a note | links a note |
+|---|---|---|---|---|---|---|---|
+| no model | 0 | 0 | 0 | – | 0 | 0 | 0 |
+| the first prompt, packets of 24 | 361 edges in all, 96% true; a list read as one item, a phrase not matched to its note | | 80% | 96% | 0.00068 | | |
+| one call a note | 518 (93%) | 157 (83%) | 34 (97%) | 552 of 564 (98%); 552 of 559 (99%) with the rule of one kind | 0.00187 | 5.38 | 3.46 |
+| packets of a dozen | 539 (97%) | 172 (91%) | 35 (100%) | 574 of 585 (98%) | 0.00112 | 5.44 | 3.24 |
+
+- **The first prompt read thinly and wrongly in three ways**, seen on the first notes opened: "Builds on A, B and C"
+  gave one item; "v3 replaces v2", in a decision, was taken for the decision replacing the model; and a phrase got
+  an id of the keeper's own making in place of the note's. The prompt now says each of the three, and lists the
+  folder.
+- **A dozen notes a call is the better reading here, and the cheaper.** With the prompt that asks for each note in
+  full, a packet of a dozen keeps as many things a note as a single call (5.44 and 5.38), nearly as many links, and
+  more of the lineage: the keeper has the folder's notes in front of it, so "the aml analyst dispositions dataset"
+  is the note `ds-aml-dispositions` in 91% of the cases against 83%. It costs 0.6 of the single calls. This is why
+  the default packet is now 6,000 characters of notes, a dozen short ones, where phase P had set two dozen from
+  sizes alone.
+- **What is wrong is mostly a replacement that is not the note's own.** Of the 12 wrong edges of the single calls,
+  6 said that a decision or a finding replaces a model. On the pilot a rule of one kind (a replacement only between
+  two notes of one kind) left 7 wrong edges and lost no right one. The whole bank showed that rule to be too plain;
+  S5 has what replaced it.
+
+## S4 — identity by reading: the curator in place of the string ratio
+
+The owner's sixteenth point: dedup and merging are done by agents, and fuzzy matching is the wrong tool. v0.4
+proposed pairs to its review from two sources, a written form two things share and names that look alike (a string
+ratio of 0.85 or more). Measured on the bank with every decision set aside, 90 pairs are proposed:
+
+| what proposed the pair | pairs | the review had called them the same | different | no verdict on file |
+|---|---|---|---|---|
+| a written form they share | 44 | 10 | 31 | 3 |
+| names that look alike, and nothing else | 46 | 5, all a singular and its plural | 41, siblings such as `aml-oot-2026h1 / cli-oot-2026h1` | 0 |
+
+The ratio is gone from the script, and `difflib` with it. What it could not find at all, two unlike names for one
+thing, is now read: for each folder whose things changed, the curator, a cheap model, is shown everything the
+folder's notes name, each with its type, its written forms, the number of notes and one line that mentions it, and
+says which are one thing, with a reason. A join is one line a person can read and undo:
+
+```
+- feat-aml-structuring-v1 = structuring-v1 | why: Both are the feature "structuring-v1", and the second is written as "feat-aml-structuring-v1" … | by: curator 2026-11-12
+```
+
+Run on the bank from scratch with Haiku 5.5 (47 folders, 49 calls, $0.06 to $0.12 a run; three runs, as the rules grew):
+
+| | first run, no rule but versions and two home notes | third run, with the rules the script now holds |
+|---|---|---|
+| names joined | 80 | 29 |
+| refused by a rule | – | 46 |
+| among the 15 pairs the earlier review called the same | 10 | 6 |
+| against a pair it called different | 10 | 0 |
+| pairs nobody had proposed | 60 | 23, most a short name and a full id: `ds-cu-oot-2026h1 = collections-uplift-oot-2026h1`, `feat-bt-limit-headroom = limit-headroom`, `deciles-1-2 = top-two-deciles` |
+
+- **The first run made the mistake that matters.** "The response model" is what two projects call two different
+  models. Each folder's curator joined the short name to its own model, and the two lines met: one thing for
+  `cu-resp-v1` and `mq3-response-gbm-v1`. So the script now holds, whatever the answer says: the name that is joined
+  to another is used in this folder alone; a thing whose note is in another folder is not renamed here; no line may
+  come to join two things that each have a note, or two names in use beyond the folder; and a line is extended only
+  by the hand that signed it. With those, the cross-project joins are refused and the short name stays a thing of
+  its own.
+- **It does not move retrieval on the bank.** The gate's 719 name questions, made from the index on file and asked of
+  three versions of that memory: 0.811 with the earlier review's lines, 0.814 with no decision at all, 0.809 with
+  the curator's. A question that writes a thing as the notes do is answered from the readings' written forms; the
+  lines that join two ids add nothing that this measure sees. What the curator buys is a graph with 36 fewer
+  doubles (1,340 things to 1,304), a reason on every join, and no decision taken from spelling.
+- **Not every join is right.** Read by hand, the second run's `cc-ft-v2 = dispute-link-v2` was a model joined to a
+  feature set (the third run wrote `feat-cc-dispute-link-v2 = dispute-link-v2`, which is right), and
+  `email-channel = email-arm` is arguable. A wrong line is deleted and `not: a / b` written; the curator's next
+  answer is then refused. The review still judges the pairs that share a written form, and signs its lines
+  `by: review`: in the third run it called `feature-psi` and `psi` the same, against its own earlier verdict.
+
+`tests/e2e.py`, two lines on each read path: two unlike names in one folder are joined on a line with its reason;
+a person's `not:` line overrules it and the join is not written again. Acceptance A15 and A34 are rewritten for it
+(the fixture's `risk-tier-cuts` and `risk-tier-cutoffs` were a ratio pair).
+
+Not done: the rule that joins an id to the one thing that writes it as a spelling still decides without a reader
+(203 merges on the bank); an edge's raw link word is still mapped onto a type only over the bar; a name that is two
+things in two folders stays one thing with two meanings, since nothing qualifies a name by its folder yet.
+
+## S5 — the whole worn bank read, and what the memory then holds
+
+```bash
+caffeinate -s -i env MEMORY_LLM="python3 tests/haiku_cmd.py" memory.py --root <worn>/memory dream --packets -j 6
+python3 eval/hard/lineage_score.py <worn>/memory <worn>/truth.json
+```
+
+All 1,677 notes in 142 packets of a dozen, one of them asked twice, no note left unread: **$1.27** ($0.00076 a
+note), 1.87M tokens in and 1.83M out, half of the output thinking; 100 minutes of model time, 46 minutes on the
+clock at `-j 6` beside other runs. The curator and the review after it: 50 calls, $0.11, 16 names joined and 19
+refused. (Before the pilot had settled the way of reading, 219 notes had been read one call each for $0.36; those
+readings were set aside.)
+
+| the links of the worn bank, against the answer key | links | held as lineage | only as a mention | missing |
+|---|---|---|---|---|
+| `from`, all | 2,213 | 2,086 (94%) | 53 | 74 |
+| · stated by its id | 1,432 | 1,429 (100%) | 3 | 0 |
+| · by its id, with its folder | 70 | 70 (100%) | 0 | 0 |
+| · by a phrase | 711 | 587 (83%) | 50 | 74 |
+| `supersedes`, all | 216 | 197 (91%) | 18 | 1 |
+| · stated by its id | 121 | 121 (100%) | 0 | 0 |
+| · by its id, with its folder | 48 | 35 (73%) | 13 | 0 |
+| · by a phrase | 47 | 41 (87%) | 5 | 1 |
+
+Of the 2,308 lineage edges in the graph, 2,283 are true (99%) and 25 are not. With no model the same notes give 0
+edges.
+
+- **A phrase is the hard case, and a cheap reader gets five in six.** "Builds on the aml analyst dispositions
+  dataset" names no id; the keeper, with the folder's notes listed in its prompt, writes `ds-aml-dispositions` for
+  it. 109 items named something the script could not place: the keeper gave a phrase an id of its own making.
+- **Replacements needed two exact rules, and the whole bank showed which.** As first built, the memory held 146 of
+  the 216 (68%). Twenty-three times "Superseded by X", in the older note, was read as the older note replacing X;
+  the claims were judged in note order, so the wrong edge was written first and the true one refused as its
+  reverse. And the rule of one kind, which had removed 6 wrong edges on the pilot, refused 34 true ones here (a
+  correction that replaces a glossary term) to stop 14 false ones (a decision that reports "v3 replaces v2"). Now
+  the claims are collected and judged together: none from a note older than the one it names; none from a note of
+  another kind when a note of the replaced note's own kind says it too; none when two notes claim each other. From
+  the same readings, with no call: 197 of 216 (91%).
+- **`ask` shows nearly what it shows on the tidy bank.** Put the 98 questions of S6 to `ask` alone, ten a call and
+  no agent: every note of the answer is named for 82 of them on the worn memory and for 83 on the tidy one, where
+  the links are frontmatter.
+- **The memory's own proof found a gap on its first day.** `SETUP.md` was written for this memory with five
+  questions. `check` reports 4 of 5: "what is the current fraud model of 2026 built on?" is answered with the
+  fraud models of another project, because the question names neither the folder nor the id. That is the open item
+  of phase L (a thing's own note when no folder wins the call), found by the base's own test and not by ours.
+
+## S6 — the arms on the worn bank, why the memory was the less accurate one, and what closed it
+
+The owner's question since phase K: the memory should be the more accurate arm at a fraction of the price, so why is
+it not? And on 2026-11-12, reading the first rows below: it cannot be the model, because Opus with the memory is no
+better. Phase L answered the question for the tidy bank, where the memory now ties grep. This phase answers it for
+the bank on which grep has no line of frontmatter to read.
+
+**The runs.** 98 questions whose answer is a set of notes (`eval/questions/linkage-100.jsonl`: 91 inside one
+project, 7 across the whole memory), made from the tidy bank's lineage and scored exactly against it. Every arm is
+run headless (`eval/agent/run_headless.py`): one `claude -p` a batch of ten questions, the tools Bash, Read, Grep
+and Glob, the workspace as its whole world, the cost as the CLI reports it. Both arms are told that a note says in
+its own text what it builds on and what it replaces. The answers and the usage of every row are in
+`eval/agent/headless/`, and `run_headless.py table <questions> <one of its folders>` prints the row again.
+
+| base | arm | reader | runs | exact answers | exact, or in force with its chain | $ a ten questions | seconds a ten | tool calls a ten |
+|---|---|---|---|---|---|---|---|---|
+| tidy | grep | Haiku 5.5 | 1 | 97 of 98 (99%) | 99% | 0.021 | 73 | 12.0 |
+| tidy | memory | Haiku 5.5 | 1 | 95 of 98 (97%) | 98% | 0.014 | 45 | 4.9 |
+| worn | grep | Opus 5.5 | 2 | 195 of 196 (99%): 98, 97 | 99% | 0.697 | 123 | 12.6 |
+| worn | grep | Haiku 5.5 | 3 | 266 of 294 (90%): 85, 89, 92 | 91% | 0.080 | 141 | 17.1 |
+| worn | memory, as first read | Opus 5.5 | 1 | 82 of 98 (84%) | 84% | 0.271 | 30 | 4.7 |
+| worn | memory, as first read | Haiku 5.5 | 3 | 242 of 294 (82%): 79, 82, 81 | 85% | 0.016 | 52 | 5.3 |
+| worn | memory, the items no note answered to asked again | Haiku 5.5 | 3 | 261 of 294 (89%): 88, 86, 87 | 89% | 0.015 | 50 | 5.3 |
+| worn | the same, `ask` printing what is not placed | Haiku 5.5 | 3 | 253 of 294 (86%): 85, 87, 81 | 89% | 0.018 | 59 | 5.4 |
+| worn | memory, every line that states lineage read twice | Haiku 5.5 | 3 | 283 of 294 (96%): 91, 96, 96 | 97% | 0.017 | 53 | 5.0 |
+| worn | memory, every line that states lineage read twice | Opus 5.5 | 1 | 94 of 98 (96%) | 96% | 0.345 | 68 | 6.3 |
+
+The second count is there because one kind of question is scored against its own wording. "Which note is in force
+now, and which notes is that one built on?" is answered in some sessions with the direct inputs and in others with
+those and everything behind them, each labelled in the sentence, as the skill asks; the list alone cannot tell the
+two apart. In three sets of runs on nearly the same memory 9, 2 and 9 answers were of the second sort, which moves
+the exact count by three points for no reason in the memory. An in-force question now carries the chain behind its answer,
+and an answer that names the whole true set and adds only notes of that chain is counted in the second column.
+Read the memory rows there.
+
+**The answer is what the memory holds, whoever reads it.** `eval/linkage.py lineage <memory> <questions>` computes
+each answer from the memory's graph alone, by the rule that made the answer key: no agent, no `ask`. On the tidy
+bank that is 98 of 98, by construction.
+
+| the worn memory | `from` links held | replacements held | links missing, and of them listed as not placed | questions its lineage answers exactly | Haiku with it (second count) | Opus with it |
+|---|---|---|---|---|---|---|
+| as first read (S5) | 2,086 of 2,213 (94.3%) | 197 of 216 (91.2%) | 146, none | 83 of 98 (85%) | 85% | 84% |
+| the items no note answered to asked again | 2,132 (96.3%) | 197 (91.2%) | 100, 24 | 87 (89%) | 89% | not run |
+| every line that states lineage read twice | 2,203 (99.5%) | 215 (99.5%) | 11, 5 | 93 (95%) | 97% | 96% |
+
+An agent with the memory makes one call and answers from it (5 tool calls a ten questions, against 13 to 17 with
+grep), so it is as right as that call. Opus with the first memory missed 16 questions, and 15 of them are the 15
+its lineage answers wrongly; Haiku's 52 misses are 37 of those, 9 in-force lists and 6 of its own. No reader does
+better than what it is given, which is why the dearer model bought nothing. It was not the retrieval either: `ask`
+printed every chain it had, whole. It did not have the whole chain. A set of notes reached through several links is
+exact only when every link is held, and 94% of the links made 85% of the answers.
+
+**Where the links went.** Of the 100 links still missing after the first repair:
+
+| | links | |
+|---|---|---|
+| a member of a line that the keeper left out and said nothing about | 67 | "Builds on exp-303, the isotonic v10-to-v8 score map and find-bsm-psi-after-map": the two ids were read, the phrase between them was not. 65 of the 67 are named by a phrase |
+| the reading has the words and no note was placed for them | 24 | 13 of these are `Replaces glossary/brier.`, which the keeper wrote down as a thing called `glossary-brier` |
+| placed at another note | 6 | |
+| a line the first reading never pointed at | 3 | |
+
+So two thirds of what the memory lacked it did not know it lacked, and nothing could warn of it.
+
+**What was changed, in the order it was tried.**
+
+1. *The items no note answered to, asked again* (a second prompt for just those, 31 calls, $0.05; with one exact
+   rule, that a thing with no note of its own name is placed at the one note of the folder whose title names it).
+   46 more `from` links; the same arm from 85% to 89%. Replaced by 4.
+2. *`ask` says what the memory knows it lacks* (`loose_ends`): the note's own words under the note, `not the whole
+   chain` on a chain that runs through such a note, the words on the map. By itself it changed nothing: 262 of 294
+   against 263, at $0.018 a ten questions against $0.015. It could only print the 24 the memory knew about. It
+   stays, because after 4 nearly every gap is one the memory can know about.
+3. *One exact rule* (`named`): an item no note answers to, whose own words name one note by its path or id that no
+   other item of the note took, is that note. 13 of the 13 glossary replacements, none wrong, no call.
+4. *Every line that states lineage is read twice* (`run_place`). The first reading finds such lines among
+   everything else it does for a dozen notes; the second is given the lines alone, by folder, with the folder's
+   notes by file name, and one thing to do: every member of each line, with its own words and the note meant. Its
+   answer takes the first one's place on that line, a member with no note stays as an item with its words (C18),
+   and nothing is lost by silence (a line it names no member for stays as it was; an item whose name is written in
+   the line stays). Measured before it was built, on the same 1,462 lines: where the two readings name different
+   notes, the second alone is right 72 times of 78 and the first alone 9 of 17. Then the bank was built from
+   scratch: the worn notes, the bank's `KINDS.md`, the first readings as they were, and one `dream` with the
+   command, which read the 1,462 lines once more in 50 calls for $0.18 (a seventh of the first reading's $1.27)
+   and ran the curator and the review for $0.12. The memory then holds 2,203 of the 2,213 `from` links and 215 of
+   the 216 replacements; of its 2,443 lineage edges 2,418 are in the key. The readings and registries of that
+   build are `eval/real/worn-index`, and `tests/retrieval_gate.py worn` rebuilds and scores it with no model.
+
+   The first try at that build left out the bank's one line of setup, the comment in `KINDS.md` that `inc-` is the
+   income project's code and not the mark of an incident. Four models were then incidents, and the lineage answered
+   91 questions in place of 93. The line was put back and the graph rebuilt with no call; no reading depends on it.
+   It is the second time this prefix has cost answers (phase L), and the skill's setup step is where it belongs.
+
+**What it comes to.** On the bank whose links are only in sentences, Haiku with the memory now answers 283 of 294
+exactly (96%; 97% by the second count), for $0.017 a ten questions in 53 seconds. That is 6 points above Haiku with
+grep at a fifth of its price and less than half its time, and 3 points below Opus with grep at a 42nd of its price.
+Opus with the memory went from 84% to 96%, at half the price and about half the time of Opus with grep ($0.345
+against $0.697 a ten questions, 68 seconds against 123). With Haiku as the reader this is the first comparison
+scored exactly (phase L on) in which the memory is the more accurate arm; with Opus as the reader grep still is, by
+3 points. The memory is the cheaper arm in every row.
+
+The reader still does not decide. All 4 of Opus's misses are questions the lineage answers wrongly. Haiku's 11 are
+6 of those, 3 of its own and 2 in-force lists. And both now get right some questions that the lineage alone does
+not: of the 15 times Haiku met one of those five questions it answered 9 exactly, and Opus 1 of 5. `ask` prints a
+note with its own sentence, and under it the words no note was placed for, and a reader that follows them finds
+the note. That is the wrapper over grep doing what the owner said it was for.
+
+**What the key does not have.** 25 of the memory's lineage edges are not in the key. 20 stand on a line of the
+note's own body that says so in so many words ("Features: feat-ch-send-window-v1, feat-ch-prior-contact-v1, …",
+"- Basis: exp-206 and exp-207 on the 6-month-plus subset", "This corrects charge-off-180dpd"): the bank's author did
+not put those on the frontmatter line the key was made from, so here they count against the memory, and on a base
+with no such line nobody could say they are wrong. 2 are a closing sentence's phrase placed at the wrong note. 3
+are replacements the review decided between two live notes, and one of those marks as replaced a model the key has
+as current (`clv-bgnbd-v1`), which costs two of the five questions the lineage still answers wrongly. The other
+three: a replacement stated by a number ("Replaces the pooled elasticity estimate of 0.21") that no reading
+placed, a phrase the second reading kept as words and could not name (listed, C18), and one "Builds on" line that
+the first reading never pointed at, so nobody read it twice.
+
+**What is not shown.**
+
+- *A base too large to read whole.* A project here is thirty short notes; the second reading sees all of a folder's
+  notes by name (200 at most). A flat folder of a thousand needs candidates fetched for each phrase before a keeper
+  can choose, and an agent with grep can no longer read the folder and script over it. Both arms would change.
+  *Made the same day: S7.*
+- *Opus with grep is still the most accurate arm* (99%), at 42 times the price of Haiku with the memory and
+  twice the price of Opus with it.
+- *The Opus rows are one or two runs*; the Haiku rows are three, and their runs differ by up to seven answers.
+- *Lineage in the body of a note* is read as lineage. Whether "Features: a, b, c" is what a base means by built on
+  is the base's to say; the frontmatter line stays the way to say it without a reader.
+
+## S7 — a folder too large to read whole, and every arm held to a 100,000-token window
+
+S6 left one test unmade: in the worn bank a project is a folder of thirty short notes, which an agent with grep
+reads outright and a keeper is shown whole by name. The owner asked for it with one more condition: lock the
+context at 100,000 tokens, with Haiku or Opus.
+
+**The base** (`eval/hard/make_flat.py`, no model). The worn bank with its forty project folders poured into one:
+1,224 notes in `work/`, about 137,000 tokens, more than the window; the 453 notes of the general folders stay
+where they are. Nothing says which project a note belongs to but its own name and words. 38 experiment ids were
+used by several projects (`exp-401` by seven): those 249 notes carry their old folder in their name, and the notes
+that name them say so. The answer key is the worn bank's with the new paths. 72 of the 98 questions can be asked
+without a project and were kept, reworded: what a note rests on (20), what rests on it (20), the note in force at
+the end of a line of replacements (18), the features two models share (11), three across the whole memory. With
+the key's links put back as frontmatter and no model, the lineage answers all 69 that name a note.
+
+**The window.** `run_headless.py --window 100000` sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW=100000`, the least the CLI
+takes, and `CLAUDE_CODE_DISABLE_1M_CONTEXT=1`: Haiku 5.5 and Opus 5.5 otherwise run with a million-token window,
+as every arm of S6 did. It is where the CLI starts to compact the conversation, not a wall, so each session's
+largest request and its compactions are kept. One Haiku session told to read the whole bank folder by folder
+(163,000 tokens of notes) never sent more than 66,597 tokens and was compacted five times. No request of any arm
+below passed 100,000; the largest was 85,986.
+
+**A keeper in a folder it cannot be shown.** Both readings gave a keeper its folder's notes by name, 80 and 200 at
+most. Of 1,224 the first by alphabet are no help. As first read with that list, the flat memory held 80.6% of the
+`from` links, where the folders' first reading held 94.3%: an id is placed anywhere, a phrase is not. What was
+built, each step measured on this bank:
+
+- *Which notes to show.* With no model, for the 750 links stated by a phrase:
+
+  | shown for a note's lines | the note meant is among them | notes shown, median · most |
+  |---|---|---|
+  | within 3 steps by a name written in a note, either way | 89.6% | 24 · 55 |
+  | within 4 steps | 95.5% | 29 · 74 |
+  | the 15 notes whose first line and name share the rarest words with the line | 87.3% | 15 · 15 |
+  | 3 steps and those 15 | 99.3% | 33 · 63 |
+  | 4 steps and 8 by words (what is built) | 99.5% | 33 · 76 |
+
+  A third rule, on name tokens two notes share, added nothing to the two.
+- *Shown as one list of up to 200*, the second reading placed 389 more links (97.9% of `from`), and for 32 phrases
+  it named no note although the note was on its list. A shorter list, 70 a call, did no better (35 unnamed with
+  two thirds of the lines read) at five times the calls. The cause was the other half of the list: "the logistic
+  regression baseline" has a look-alike in every project, and the keeper answered that two notes could be meant.
+- *Shown apart*, the near notes first and the look-alikes under ELSEWHERE, with the rule that a near note that
+  fits is the one meant: 17 unnamed, 98.6%.
+- *The first reading gives a thing it cannot name as an item with the note's words*, in place of leaving it out,
+  so that its line comes before the second reading: 17 links had been lost on lines no reading saw twice.
+
+Built from scratch with all of it (`eval/real/flat-index`; `tests/retrieval_gate.py flat` rebuilds and scores it
+with no model): 146 calls and $1.57 for the first reading, 1,436 lines read once more in 76 calls for $0.28, the
+curator and the review $0.03; $1.88 and 25 minutes at six calls at once, no prompt over 21,000 tokens. The memory
+holds 2,196 of the 2,213 `from` links (99.2%) and 215 of the 216 replacements; of its 2,449 lineage edges 2,412 are
+in the key; of the 18 links it lacks it lists 10. With the folders it held 99.5% and 99.5%. Its lineage alone
+answers 66 of the 72 questions.
+
+**The arms**, every one with the window, ten questions a session unless said:
+
+| base | arm | reader | runs | exact answers | exact, or in force with its chain | $ a ten questions | seconds a ten | tool calls a ten | largest request, tokens | sessions compacted |
+|---|---|---|---|---|---|---|---|---|---|---|
+| flat | grep | Opus 5.5 | 1 | 71 of 72 (99%) | 99% | 0.656 | 124 | 19.2 | 64,292 | 1 of 8 |
+| flat | memory | Opus 5.5 | 1 | 70 of 72 (97%) | 99% | 0.376 | 70 | 6.9 | 48,562 | 0 of 8 |
+| flat | grep | Haiku 5.5 | 3 | 141 of 216 (65%): 46, 51, 44 | 68% | 0.049 | 194 | 25.0 | 69,762 | 23 of 24 |
+| flat | grep, five questions a session | Haiku 5.5 | 3 | 172 of 216 (80%): 59, 60, 53 | 81% | 0.054 | 211 | 33.3 | 69,044 | 16 of 45 |
+| flat | memory | Haiku 5.5 | 3 | 192 of 216 (89%): 64, 66, 62 | 92% | 0.014 | 44 | 4.9 | 71,182 | 0 of 24 |
+| flat | memory, five questions a session | Haiku 5.5 | 3 | 197 of 216 (91%): 67, 65, 65 | 93% | 0.016 | 56 | 6.0 | 57,802 | 0 of 45 |
+| folders | grep | Haiku 5.5 | 1 | 79 of 98 (81%) | 82% | 0.038 | 109 | 16.4 | 85,986 | 5 of 10 |
+| folders | memory | Haiku 5.5 | 1 | 87 of 98 (89%) | 89% | 0.019 | 62 | 5.3 | 71,951 | 1 of 10 |
+
+**What it shows.**
+
+- *With a cheap reader, grep does not survive the window; the memory does not notice it.* Haiku with grep filled
+  the window in 23 sessions of 24. Of its 216 answers 19 were never given, because the summary that the compaction
+  left had lost the questions ("I can answer Q9 from the notes I've read, but not the other nine"), and 56 were
+  another set. Five questions a session is the fairer way to run it under a window, and it reaches 80% at a
+  third more tool calls. The memory arm makes 5 tool calls a ten questions whatever the size of the base; its
+  largest request was 44,000 tokens at the median and no session was compacted.
+- *How much is the window and how much the folder.* On the kinds of question the flat bank keeps, Haiku with grep
+  answers 90% on the folder bank with no window (S6), 83% with it, and 65% once the folders are gone too. Haiku
+  with the memory answers 96%, 94% and 89% (92% by the second count): its lineage answers 69 of those 72 with the
+  folders and 66 without. Over all 98 questions of the folder bank the window costs the memory arm more, 96% to
+  89%, and all of it in the one session of questions across the whole memory, where it pulled the whole map and
+  was compacted (2 of 8 right there, 85 of 90 elsewhere).
+- *Opus with grep is not broken by any of this:* 99%, as on the folder bank, by searching sparingly (17 tool calls a
+  session, 35,000 to 64,000 tokens). Opus with the memory answers 70 of 72 against its 71, 71 by the second
+  count, at 57% of the price and of the time and a third of the tool calls, and never came near the window.
+- *The memory's answers are still what it holds.* Its lineage alone answers 66 of 72. Haiku's 24 misses are 13 of
+  those, 6 in-force lists and 5 of its own; Opus answered five of the six questions the lineage gets wrong, by the
+  notes' own sentences and the words `ask` prints as not placed. The six hang on five lines: a "Builds on" line of
+  three ids and a phrase for which the first reading gave no item at all, three phrases the second reading kept as
+  words and listed ("the bg/nbd versus gbm accuracy test" costs two questions), and a decision's line ("pbs-gmm-v3
+  replaces the kmeans and gmm-v2 tables") read as the decision replacing the model.
+
+**What it comes to, against the owner's bar** (an Opus agent with grep): on a base too large to read, with every
+context held to the window, Opus with the memory answers as many by the second count and one fewer by the exact
+one, for 0.57 of the price; Haiku with the memory answers 92% (89% by the exact count) for a 46th of the price, in
+a third of the time; Haiku with grep answers 65% to 80%. Reading the 1,677 notes into the memory cost $1.88 once, which Opus with grep spends on 29
+questions.
+
+**What is not shown.** One Opus run a row. One bank, whose projects are tightly linked by ids: a base whose notes
+seldom name each other gives the keeper fewer near notes, and the words alone held 87%. A folder list still caps a
+curator's view at 150 things; identity in a folder of a thousand notes was not measured. The questions across the
+whole memory are three of 72 here, and under a window they are where the memory arm is weakest.
+
+## S8 — how the rest was fixed
+
+The owner read S7 and asked: so, how do we fix it? S7 had left the memory one answer short of Opus with grep when
+Opus read it, and eight points short when Haiku did, on the flat bank under a 100,000-token window; its lineage alone
+answered 66 of the 72 questions. Each of the six questions it got wrong was traced to the line behind it, and four
+causes came out, each with an exact fix or a reading that decides.
+
+| cause | what it cost | fix |
+|---|---|---|
+| a keeper copied a quote with one word wrong ("Builds on aml-xgb-v3, …" for a line that says v2), so grounding dropped all four members of that line, without a trace | the note in force at the end of one line of replacements | **grounding does not lose a line**: an item whose copied words are not in the note is not kept, as before, but the lines that write what it names go to the second reading (`recheck`) |
+| "pbs-gmm-v3 replaces the kmeans and gmm-v2 tables", in a decision, read as the decision replacing the model; no note of the model's kind claimed it, so the rule of S5 let it through | the note in force at the end of another line | **a note replaces a note of its own family**, or of a kind its KINDS.md line names under `replaces:` (the seed: a correction replaces a term); and `…-v10a` is a version as `…-v10` is, so a model whose version ends in a letter is a model |
+| three phrases the second reading could not name although their note was on its list, beside a look-alike ("the bg/nbd versus gbm accuracy test": exp-501, against exp-503 on the same two models) | four questions | **a third reading** (`CHOOSE`): each such phrase with the six notes of its folder whose name and first lines share its rarest words, near ones first, shown with those lines; the keeper says which, or none |
+| under the window an agent asked about a set across the whole memory pulled the map of every note (318,000 characters) and was compacted (S7, the folder bank: 2 of 8 right in that session) | the questions across the whole memory | **`ask` says which map to grep** (`ask --list --kind model --all` for "which model notes … across every project"), and the skill says never to read a whole map |
+
+Two of them did not work as first built, and the measurements say why. The third reading's candidates were first
+ranked by their shared words alone, and two common words ("test", "versus") put six notes of other projects ahead of
+exp-501, which shares the one rare word "bg/nbd" and is one step away: the candidates now come from the near notes
+first, as the second reading orders them, and a title is no longer cut before its last word. And the second reading,
+read twice, does not name the same notes twice: the builds of S7 and S8 name the same notes on 1,357 of 1,436 lines,
+and on the lines where they differ 15 of the 25 notes that only one of them names are not in the key, so a rebuild
+moves a question or two either way by itself. Each fix was measured
+on the same readings where it could be: the third reading on the flat bank was undone and read again with the new
+candidates, the rest left as they were.
+
+**What each reading does on the flat bank now**, built from the keeper's first answers of S7 (no first reading paid
+again): the second reading read 1,439 lines (3 of them sent by grounding, whose 6 members are all in the key), the
+third reading 103 phrases in 16 calls for $0.046, placing 68, of which 66 are in the key. The family rule refused 13
+claims and no true replacement (on the folder bank 20, and none true).
+
+| the flat bank | `from` held | replacements held | lineage edges in the key | questions its lineage answers |
+|---|---|---|---|---|
+| S7 | 99.2% | 99.5% | 98.5% | 66 of 72 |
+| S8 | 99.6% | 100% | 98.3% | 70 of 72 |
+
+The two left: "the propensity matching holdout experiment" named by the second reading as exp-402 where the key has
+exp-408 (two experiments of one project that both match propensity scores), and one dataset that ch-bandit-v1 rests
+on by a link the key does not have. On the folder bank the lineage answers 94 of 98, where it answered 93. Its four
+come from three links: one replacement the review decided between two live notes (clv-ml-v2 over clv-bgnbd-v1, which
+the key keeps current), and two lines the first reading gave no item for ("Replaces the pooled elasticity estimate
+of 0.21."; ed-gbm-v2's "Builds on" line, whose only item was put on its "Replaces" line), so that no later reading
+saw them.
+
+**The arms**, the same questions and the same window as S7:
+
+| base | arm | reader | runs | exact answers | $ a ten questions | seconds a ten | tool calls a ten | largest request, tokens | sessions compacted |
+|---|---|---|---|---|---|---|---|---|---|
+| flat | grep (S7) | Opus 5.5 | 1 | 71 of 72 (99%) | 0.656 | 124 | 19.2 | 64,292 | 1 of 8 |
+| flat | memory, S7 | Opus 5.5 | 1 | 70 of 72 (97%) | 0.376 | 70 | 6.9 | 48,562 | 0 of 8 |
+| flat | memory, S8 | Opus 5.5 | 1 | 71 of 72 (99%) | 0.321 | 47 | 5.3 | 44,279 | 0 of 8 |
+| flat | grep (S7) | Haiku 5.5 | 3 | 141 of 216 (65%); 80% at five questions a session | 0.049 | 194 | 25.0 | 69,762 | 23 of 24 |
+| flat | memory, S7 | Haiku 5.5 | 3 | 192 of 216 (89%): 64, 66, 62 | 0.014 | 44 | 4.9 | 71,182 | 0 of 24 |
+| flat | memory, S8 | Haiku 5.5 | 3 | 210 of 216 (97%): 70, 70, 70 | 0.012 | 37 | 3.8 | 54,776 | 0 of 24 |
+| folders | grep (S7) | Haiku 5.5 | 1 | 79 of 98 (81%) | 0.038 | 109 | 16.4 | 85,986 | 5 of 10 |
+| folders | memory, S7 | Haiku 5.5 | 1 | 87 of 98 (89%) | 0.019 | 62 | 5.3 | 71,951 | 1 of 10 |
+| folders | memory, S8 | Haiku 5.5 | 3 | 269 of 294 (91%): 84, 91, 94 | 0.016 | 55 | 5.0 | 65,817 | 3 of 30 |
+
+Every miss of the memory arms on the flat bank is now a question its lineage gets wrong: Opus's one, and Haiku's six
+(the same two questions, in each of three runs). There the reader no longer loses answers of its own, and the
+in-force lists that a second count used to forgive are gone too, because the skill now says what "built on" means:
+the notes one step away; "rests on, directly or through other notes" is both. On the folder bank it still does,
+in one session: the eight questions across the whole memory, which need several maps, filled the window and were
+compacted in every run, and scored 0, 5 and 6 of 8; the other ninety scored 84, 86 and 88. The map of a project
+now prints what rests on it from outside under its header, where a read cut short keeps it; three runs made before
+that change scored 94, 86 and 94 in all (274 of 294), so it did not move the number.
+
+**Against the owner's bar.** On a base too large to read whole, with every context held to 100,000 tokens: Opus with
+the memory answers as Opus with grep does, 71 of 72, for half the price, in 38% of the time and with a quarter of the
+tool calls; Haiku with the memory answers 97%, for a 53rd of the price of Opus with grep and in 30% of its time. The
+fixes cost nothing to read the bank again: the third reading is $0.05 on top of the $1.88 of S7.
+
+**What is left.** Under a 100,000-token window, a session of questions across the whole memory: the memory arm reads
+two to six maps for them and fills the window; fewer such questions a session, or maps without each note's title
+line, are the two things to try. The second reading's choice between two look-alikes varies from run to run; a second
+reader on the lines where the first named a note, with disagreements put to the third reading, is the next step and
+was not built. The review still decides replacements between live notes that no note states (one link, behind two
+of the folder bank's four questions). And the third reading is less sure on words that are not lineage at all
+("Superseded by …", a table's name): on the folder bank it placed 8 of 17 right, against 66 of 68 on the flat bank,
+though the family and age rules refuse most of what it got wrong.
+
+# Phase R (2026-11-12) — step 1, items 6 and 7: setting a memory up with its own five questions, and filters on the page
+
+The owner's sixth point: the skill is operated by an agent that does the detective work on the material and sets up
+writers, keepers and the starting vocabulary. This phase writes that into the skill and gives the last step
+something exact to stand on. No model is involved.
+
+- **The section "Setting a memory up" of `SKILL.md`**, seven steps for the agent that plans: look with its own tools
+  and without reading the material through; ask at most three questions; write `memory/SETUP.md`; start the
+  registries from what it saw, small; take the material in as it is (notes, another base through `absorb`, what
+  cannot be a note left where it is and pointed at); have a cheap model read it, after a dry run that says what it
+  will cost; prove it with five questions. The agent that plans never reads the corpus: that is what packets and
+  keepers are for.
+- **`SETUP.md`** is the page that step leaves behind: what the memory is for, what a note is here, who writes, who
+  keeps. It is for the next agent, which is told to read it first. It is not a note and is never indexed.
+- **The proof is kept and run again.** The five questions are lines of `SETUP.md`, `- the question? -> area/note.md`.
+  `memory.py check` puts each to `ask` alone and says `proof: 4 of 5 questions of SETUP.md are answered by their
+  note`, naming the fifth. So a change to a registry, a folder or a note that breaks an answer the memory was set
+  up to give is seen at the next check, by the memory's own measure and not by this repository's gates.
+
+There is no survey command: the plan cut it after the review, and an agent's own `ls`, `wc` and `grep -c` do that
+work. What the script adds is only what must be exact, the proof.
+
+`tests/e2e.py`, one line on each read path: three proof lines in `SETUP.md`, two that hold and one that names the
+wrong note; `check` reports 2 of 3 and the one, and `SETUP.md` is not listed as a note. 45 and 44 lines in all.
+
+Unchanged: acceptance 40 of 40, the three retrieval gates to the digit.
+
+Not done: no agent has yet set a memory up from this section on material it had not seen. That is the first thing
+step 2 does, on the base its evaluation needs.
+
+## R2 — item 7: filters on the page
+
+The page's search already needed no agent. It now takes filters as words in the same box: `tag:risk`, `type:model`
+(notes that mention a thing of that type or of its family), `origin:policy-kb`, `kind:decision`, alone or with
+search words. Three pickers beside the box list the tags with their definitions, the types of thing and the bases
+this memory has, and write the word into the box; a link to `#q=…` carries the filter. `tests/viz_check.js` has a
+sixteenth check: picking a type writes `type:…`, every note left mentions a thing of that type, clearing the picker
+clears the box, and a tag filter keeps exactly the tag's notes. 16 of 16 on a fixture with tags and on the plain
+one that CI builds.
+
+With this, every item of step 1 is built: origins (N), retrieval for a cheap reader (L), pointers (O), packets (P),
+tags and walk words (Q), the setup section (R), the page's filters. The end-to-end run has 45 and 44 lines.
+
+# Phase Q (2026-11-12) — step 1, item 5: tags, and the walk's words on registry lines
+
+Two things a base says about itself moved out of the code and into its own files. No model is involved.
+
+```bash
+python3 tests/e2e.py      # four lines on each read path
+```
+
+- **Tags.** A note carries `tags: [a, b]` in its frontmatter. `memory/TAGS.md` lists the tags, one line each with
+  the definition and other spellings (`- risk: something that could go wrong, and who watches it | aka: risks,
+  exposure`). The build reads each note's words through that file: a listed tag under its name whatever spelling
+  the note used, a word that is not listed under its own spelling and reported once with its notes (`C17`).
+  `ask --list --tag risk` prints the notes of a tag with the tag's definition in the heading, and every line of the
+  map shows its note's tags. There is no seed: a tag belongs to one base. Nothing reads tags out of a note's text;
+  the plan cut that after a free tagger made 87 tags for 87 notes (K5).
+- **The walk's words.** Which words of a question make `ask` follow a type of link stood in the code as three
+  tables, all in the words of data work: "uses", "trained on", "what uses X". They are fields of the type lines of
+  `EDGES.md` now: `walk:` lists the words, with `*` for any letters, `(a/b)` for either and `~` for the link read
+  the other way; `hops: 2` marks a type whose links chain. A line without them takes the seed's line of the same
+  type, so a registry written before the fields existed answers as before.
+
+| checked | result |
+|---|---|
+| the patterns built from the seed's lines against the three tables they replace, on the 433 questions on file, eight types and the inward words | 0 differences |
+| the three retrieval gates | to the digit: bank 0.978 gold, 0.978 numbers, 2,954 characters; bank with the index 0.973, 0.978, 3,138, alias 0.811; software 1.0, 1.0, 1,769 |
+| a type the seed does not have (`cites`, with `walk: cite*, ~cited by | hops: 2`) and one reading left on file | "what does paper-a cite?" is followed to the note of the thing cited |
+| acceptance | 40 of 40 |
+
+`tests/e2e.py`, four lines on each read path: a word `TAGS.md` does not list is reported and the file is not taken
+for a note; a tag is found by any of its spellings and comes with its definition; an unlisted word still filters
+and says it has no definition, an unknown one names the tags in use; a link type the base added is walked by its
+own words. 44 and 43 lines in all.
+
+One thing the first try showed. A type line splits its fields at `|`, so the either-or of a walk word is written
+`(a/b)`. And the seed's lines keep `aka:` where it was, with `walk:` and `hops:` before it: a person who adds a
+spelling at the end of a line still adds it to the spellings (acceptance A14 does exactly that).
+
+Not done: the page has no tag filter yet (item 7); an absorbed base's tags are reported like any unlisted word, not
+in the absorb report; the words for intent and for a task (`INTENT`, `SYN`, `ART`) stay in the code, as the schema
+draft says.
+
+# Phase P (2026-11-12) — step 1, item 4: the reading in packets, and a dry run
+
+A keeper reads each note once. Until now that was one call a note: 1,687 calls for the bank in phase I. The plan
+(§4) asks for packets: the instructions and the vocabulary once, then as many notes as fit a budget, so that a
+helper agent which carries 35,000 tokens of its own in every request reads many notes for the price of one. This
+phase builds `dream --packets`, `dream --dry-run`, and the rule that a reading on file is never asked for again. No
+model is called in it; whether a packet reads as well as a single call is step 2's first measurement.
+
+```bash
+python3 skills/memory-dream/scripts/memory.py --root <bank world> dream --dry-run             # one call a note
+python3 skills/memory-dream/scripts/memory.py --root <bank world> dream --dry-run --packets   # the same in packets
+python3 tests/e2e.py                                                                          # five lines on each read path
+```
+
+## P1 — what fills a packet first
+
+The plan sized a packet by its prompt: 60,000 tokens at three characters a token. Measured on the bank's 1,677
+readings, a reading is 3.2 times the size of its note (1,232 characters against 389, with 5.0 things and 3.4 links
+a note). A prompt of 60,000 tokens would hold 330 of those notes and ask for 135,000 tokens back. So a packet
+has two limits and the first to bind closes it: 12,000 characters of notes, which ask for an answer of about 13,000
+tokens, and the plan's 60,000 tokens of prompt, which binds only when notes are long.
+
+| the bank's 1,677 notes, no reading on file (`dream --dry-run`) | calls | tokens in | tokens out | at $0.10 and $0.50 a million |
+|---|---|---|---|---|
+| one call a note | 1,677 | 3.71M | 0.70M | $0.72 |
+| packets, 12,000 characters of notes (the default) | 67, of 25 notes on average (19 to 53) | 0.39M | 0.70M | $0.39 |
+| packets, 24,000 characters | 34 | 0.32M | 0.70M | $0.38 |
+| packets by the prompt alone, 60,000 tokens | 5, of 330 notes | 0.26M | 0.70M | $0.37, if a model wrote 135,000 tokens in one answer |
+
+- **The prompt stops being the cost.** Packets send a tenth of the input; what is left is the answer, $0.35 of the
+  $0.39, and no packing changes that. Doubling the packet saves a cent, so the smaller one stays: its answer is
+  shorter and a failed call costs less.
+- **The largest prompt is 6,000 tokens**, far from the 100,000 line. The line matters for long notes and for helper
+  agents, whose own 35,000 tokens ride on every request.
+- **These are estimates from sizes**: the prompts as the script sends them, and a reading at 3.2 times its note. A
+  command adds its own tokens to every call (the lean one a few thousand), which is 1,677 times for single calls and
+  67 times for packets, and the dry run does not count it. The one real figure on file is phase I's: $2.69 for the
+  1,687 single calls, with a cache. Step 2 puts a real figure beside the packets.
+
+## P2 — what was built
+
+- **`dream --packets`.** With a command, a packet is one call and `-j` of them run at a time. Without one, the
+  packets are files in `_dream/pending/` for helper agents, named by the notes they hold, so the same unread notes
+  make the same packets and a second dream does not shuffle them under a helper at work. The rules of the packet
+  prompt are cut from the single prompt, so the two cannot drift apart.
+- **An answer is one line of JSON a note**, each naming its note by the hash of its text. Every line is checked
+  against its own note, as a single call's answer is. An answer that is cut off loses the note it was cut in; a note
+  that is skipped is asked once more with the others that were missed, then recorded as failed (`C3`).
+- **A reading on file is used.** Answer files are taken first, with a command set or without one. Before, a set
+  command made `dream` ignore them (the plan's §6).
+- **`dream --dry-run`**, with or without `--packets`: the notes to read, the calls, the tokens, a cost at prices that
+  `MEMORY_PRICE` sets, and a warning when a prompt would cross 100,000 tokens. It makes no folder, takes no lock and
+  writes no cache: the end-to-end run compares every file before and after.
+- **The readings go into git.** `_dream/notes/` is the one folder of `_dream/` that cost anything. The guide's
+  ignore lines are now `memory/_dream/*` and `!memory/_dream/notes/`.
+
+With the test's stand-in command, which answers a note the same way alone or in a packet, the 30-note fixture is
+read in 5 calls in place of 30 and the graph is the same to the letter: notes, things, links, lineage and checks.
+
+`tests/e2e.py`, five lines on each read path: the dry run names notes, packets and a cost and changes no file; with
+no command every unread note is in exactly one packet; an answer cut off at its end and one that skips a note cost
+those two notes, which are asked again; an answer on file is taken with a command set and nothing is read twice;
+three new notes are read in one call. 40 and 39 lines in all.
+
+Unchanged: acceptance 40 of 40 on Python 3.9 and 3.13, the three retrieval gates to the digit.
+
+Not done: one call a note is still the default with a command, until step 2 shows that packets read as well; a
+note over 16,000 characters is still cut, not read in windows; the dry run's prices are Haiku 5.5's and are not
+looked up.
+
+# Phase O (2026-11-11 and 12) — step 1, item 3: pointers into code
+
+A note about code points into it as `path#symbol`, `path:line "quoted words"` or `path:line` (`PLAN.md` §10,
+`CONTRACT.md` §1). Every dream looks each pointer up in the project's files, and `ask` looks up again the pointers of
+the notes it prints, so the line it shows is today's. States: intact, moved (with the new line), changed, gone; `C16`
+for the last two, and the note's header says `STALE`. A name that was never a file of the project is not a pointer.
+No model is involved.
+
+```bash
+python3 eval/pointer_probe.py --built     # the lookup that ships, scored on this repository's own history
+python3 tests/e2e.py                      # six lines on each read path
+```
+
+## O1 — the lookup scored on 34 versions of one file
+
+K3 asked how long a pointer stays right. This asks what the lookup says when it does not. Every definition of
+`memory.py` whose name is defined once in an old version is pointed at in the three forms a note can use. The
+pointers are seen once with the old file in place, as a dream would see them, and looked up with today's file in
+place, as `ask` does. Each answer is compared with where that definition is today.
+
+| versions back | pointers | by symbol: right line · gone, said | by quoted words: right · gone · edited | by a bare line: right · gone · edited | a wrong line, any form |
+|---|---|---|---|---|---|
+| 1 | 209 | 100% · 0% | 100% · 0% · 0% | 100% · 0% · 0% | 0 |
+| 2 | 198 | 99% · 1% | 98% · 1% · 1% | 97% · 1% · 2% | 0 |
+| 5 | 181 | 99% · 1% | 98% · 1% · 1% | 97% · 1% · 2% | 0 |
+| 10 | 158 | 94% · 6% | 90% · 6% · 4% | 87% · 6% · 6% | 0 |
+| 20 | 119 | 94% · 6% | 85% · 6% · 9% | 80% · 6% · 14% | 0 |
+| 33, the first | 75 | 71% · 29% | 53% · 29% · 17% | 47% · 29% · 24% | 0 |
+
+"Gone, said": the definition no longer exists and the pointer says changed. "Edited, said": the definition exists,
+its line was edited, and the pointer says its words are not there.
+
+- **No form names a wrong line.** A pointer that cannot be found says so and its note is marked stale. That is the
+  whole promise: the next step after a pointer is one read of the right lines, or a search the note asked for.
+- **A symbol outlives edits to its line.** Twenty versions later it is found for 94% of definitions, quoted words
+  for 85%, a bare line for 80%. The skill says: point with the symbol.
+- **A bare line that a dream saw in time is not the 41% of K3.** K3 took a line number with nothing else; the build
+  keeps the text that stood on the line when a dream first saw it, and finds that text again (100% one version
+  later, 97% five). What stays weak is a bare line written against an older file than the first dream saw: the
+  plan's own example `memory.py:2440` was written when `grep_lines` stood there, and today that line is another
+  function's `return`.
+
+## O2 — what the probe found in the first build
+
+As pushed first (commit e523219) the lookup put 12 of 209 symbols on a wrong line one version back, 5% to 7% at
+every distance, and called them intact. One pattern stood for a definition, it also took `name(` and `name =` at the
+start of a line, and the first match in the file won. So `#write_viz` named a call of `write_viz`, `#names` a local
+variable in another function, and `#drop` the `drop:` line of a registry seed. Quoted words were looked for as part
+of a line: `STOP = set(` was found in `CONFLICT_STOP = set(` at line 141 where the definition is at line 3,004.
+Three changes, all exact:
+
+- **A definition is looked for form by form.** A keyword before the name, then a block that opens, then an
+  assignment at the start of a line, then a key. The first form found anywhere in the file decides. A call is no
+  form.
+- **The form a symbol was first found by is kept with the pointer**, and a weaker one is not taken later. A
+  `def keep(` that was deleted is not found again as a local `keep = …` (5 of 75 at the first version, before).
+- **Quoted words are not found inside a longer word.** No longer on their line and on several others, a line that
+  begins with them comes before one that mentions them, then the nearest, and `ask` says `one of N lines with those
+  words`. A name defined more than once says `the first of N definitions of that name`; `path#Class.method` names
+  one of them.
+
+## O3 — the rest
+
+- `tests/e2e.py`, six lines on each read path: three pointers found (a ratio and a host with a port are not); the
+  file grows by two lines and all three say where they are now with no dream in between; a call above the function
+  and a mention of the words above the line, and the symbol is found where it is defined; the symbol is renamed and
+  the words edited, and the note is marked stale; the next dream reports `C16×2`; the file is deleted and all three
+  say so. 35 and 34 lines in all.
+- **The rule that a file is never a thing left the code.** It is the `drop-names:` line of `TYPES.md` now: names
+  that are never things whatever their type, `*` for anything. A registry without the line takes the seed's (files
+  and notebooks); a base about code empties it. The pattern in the code had a dead half: it looked for `.py` at the
+  end of a folded id, and folding turns the dot into a dash, so only the notebook and script words ever matched. On
+  the bank no thing is named like a file. Three names that were dropped for being in one note are now counted as
+  file-like (5 → 8), and the things, the links and the checks are the same to the letter.
+- On this repository's own twelve documents there are three pointers, and `memory.py#grep_lines` is found.
+
+Unchanged: acceptance 40 of 40, the three retrieval gates to the digit.
+
+Not done: nothing parses code, so a language that defines things in none of the four forms reads as "not defined
+there"; the probe is one Python file's history; the page does not show pointers.
+
+# Phase N (2026-11-11) — step 1, first item: another base taken in, and kept apart
+
+The owner's third point is that the memory can absorb other knowledge bases' output in general. Phase K measured
+what v0.4 does when a base is copied in or fed through the file socket: it works, and it changes the host. A copied
+memory's three areas become one and its preferences become plain notes; an absorbed graph's cards became the home
+of two of the host's things, and 21 of the host's own 326 answers printed something else. This phase builds the
+origin (`PLAN.md` §9, `CONTRACT.md` §7) and `memory.py absorb`. No model is involved.
+
+```bash
+python3 eval/contract_probe.py /tmp/w/memory     # experiments 3 and 4, each the old way and through an origin
+python3 eval/origin_probe.py /tmp/w/memory       # how much of an origin is shown, and how often unasked
+python3 tests/e2e.py                             # the absorb lines, on both read paths
+```
+
+## N1 — a second memory copied in (experiment 3: the software fixture, 28 notes, under `ext/`)
+
+| | areas | lineage edges kept | kinds changed | its notes served as preferences to two host tasks | its notes in the host's digest |
+|---|---|---|---|---|---|
+| copied in, as v0.4 reads it | 3 → 1 | 42 of 42 | 4: two preferences and a rule become notes, an incident too | 0: a preference that is a plain note reaches no task | |
+| with `ext/ORIGIN.md`, `trust: answers` | 3, as `ext/howto`, `ext/payments-api`, `ext/prefs` | 42 of 42 | 1, the incident | 0 | 0 |
+| with `trust: answers, preferences` | 3 | 42 of 42 | 1 | 2: the deploy rule and one person's preference; never the note named `me-…` | 0 |
+
+One file makes a folder an origin. The one kind still changed is the host's doing: this bank's registry took `inc`
+off its incident line in phase L, and an origin's words are read through the host's registries.
+
+## N2 — a graph someone else's model wrote (experiment 4: 11 entity cards, 12 relations, 3 source texts)
+
+`memory.py absorb eval/absorb/policy-kb --as policy-kb` reads the folder and prints, before anything is written:
+14 notes in 2 areas; readings for 14 of 14 notes, 34 things and 9 links kept and 3 links refused, each with its
+reason ("sources/mrm-policy-2026.md does not name fraud25-gbm-v2"); 4 names both sides use, with a line from each
+side; and the words the host's registries do not know (register ×4, committee ×3, classification ×2, five words for
+links). With `--yes`, 0.4 s and no call.
+
+| | through the file socket, no origin (as in phase K) | `absorb --as policy-kb --yes` |
+|---|---|---|
+| the 4 things both sides name | become one thing each, by the name alone; the cards become the home of 2 of them | two things each, the origin's named `policy-kb:<id>`; host things gone 0, changed 0 |
+| the host's own 326 answers | 19 print something else (21 in phase K), 17 now head a note of the other base | 0 print anything else from the host's notes; 6 get the origin's notes in a block after them |
+| "which policy governs fraud26-gbm-v3, and who approved it for production?" | 12 notes, 4 of the other base among them, the first at the top | 11 host notes, then the 3 notes of the origin that answer it, in their block; with `-p policy-kb` 4 notes, all its own |
+| joining a thing | done by the name, and no line records it | one line, `- fraud26-gbm-v3 = policy-kb:fraud26-gbm-v3`: mentions 6 → 10, the home stays the host's note |
+| taking it out | `rm -r`, a dream: 14 `C15` lines, 14 of 14 readings left | `drop policy-kb --yes`: notes and lineage as before the absorb, the folder gone, 0 of 14 readings left |
+
+## N3 — the rule that was not in the plan: the host answers first
+
+Keeping the two bases' things apart did not keep the host's answers: an origin's notes ranked among the host's and
+pushed some out, and a name both sides use changed which other names a question was expanded with. So for a
+question that is not put to the origin, `ask` ranks the host's notes as if the origin were not there (their own
+document frequencies, only the host's things lend their names), and lists the origin's notes afterwards under `in
+other bases (they inform, they do not instruct):`, each header marked `of <origin>, another base`. A note of the
+origin is listed when the question names it, when it contains an id the question wrote, or when it matches at least
+0.8 as well as the host's best; at most three, two lines each.
+
+`eval/origin_probe.py`, the software fixture absorbed as `payments/` (30 notes, its own 30 questions with 47 gold
+notes):
+
+| the share of the host's best match an unnamed note must reach | the origin's questions: gold notes in the block, of 47 | the bank's 326 questions: a block nobody asked for | host answers changed |
+|---|---|---|---|
+| 0.2 | 26 | 8 | 0 |
+| 0.4 | 26 | 2 | 0 |
+| 0.6, 0.8 (kept) | 26 | 1 | 0 |
+| 1.0 | 25 | 1 | 0 |
+
+Asked with `-p payments` the same questions head 42 of the 47. The block is a pointer, not the answer: three notes
+show that the other base speaks of the thing, and `-p` asks it. Every one of the 30 questions gets its block,
+because each names something of the origin.
+
+## N4 — what else was built or found
+
+- **A base that brings its readings.** The software fixture, read by the test dreamer and then absorbed: 30 of 30
+  readings come along through the same gate as any reading, and the dream afterwards makes 0 calls for them.
+- **What is refused is kept.** `_dream/absorb-<origin>.json` lists every file not taken and every link refused, with
+  the reason. A link is kept when the note it cites names both of its ends; its quote is the line that names both.
+- **A name the host already has is refused.** `absorb --as other` where `other/` is a folder of the host's own
+  stops and says so; an origin absorbed again is replaced.
+- **A folder's kind before a name's.** `howto/model-card-required-fields` was a model since phase L, by its first
+  word. Eight notes of the bank sat like that, all rules in `reporting/` or `howto/` named `model-…`, `report-…` or
+  `…-metric-…`. An area that has a kind now decides before a prefix does. The gates do not move.
+- `tests/e2e.py` has ten more lines: the refusal, the report, the origin, the host's answers to the letter, the
+  block, kinds and a given title, trust both ways, the origin's things, and the drop. Nine of them run on the rows
+  path too, which writes no `graph.json` to read the things from: 29 and 28 lines in all.
+
+Unchanged for a memory with no origin: acceptance 40 of 40, the three retrieval gates to the digit, stability.
+
+Not done: a base in another format than `.md` files or `relations.jsonl` needs a writer first (the decomposing
+writer of step 2); nothing proposes the lines that would join the two bases' things, which is the resolver of step
+2; the page does not tell an origin's notes from the host's; the origin's `KINDS.md`, `TYPES.md` and `EDGES.md` are
+not read.
+
+# Phase M (2026-11-11) — step 0 of the plan: a note leaves on purpose
+
+Phase K found two defects in what happens when a note's file is deleted: the note it had replaced reads as current
+again, and on a memory over `MEMORY_WIDE` notes `ask` crashes until the next dream. The plan's answer (§8) is that a
+note leaves through one command and a file that is merely gone is never taken for a drop. This phase builds that.
+No model is involved anywhere in it.
+
+```bash
+python3 tests/e2e.py                                 # 19 lines on each of the two read paths, a few seconds
+python3 eval/contract_probe.py /tmp/w/memory         # experiment 1 now shows both ways on the bank
+```
+
+| on the bank, `fraud-2025/fraud25-gbm-v2.md` (it had replaced `fraud25-gbm-v1`; `fraud26-gbm-v1` had replaced it; 5 notes built on it) | its file deleted by hand | `memory.py drop … --yes` |
+|---|---|---|
+| the note it had replaced | reads as current | `SUPERSEDED → fraud26-gbm-v1 → fraud26-gbm-v2 → fraud26-gbm-v3` |
+| the 5 notes built on it | stay, with 6 `C2 … not found` lines | stay; `from …, fraud25-gbm-v2 (dropped)` on each header and each line of the map; 5 `C14` lines, no `C2` |
+| what the dream says | `C15`: gone without a drop, with the command that records it | `1 deleted`, 0 calls |
+| its reading | kept (30 days) | deleted with it |
+| what is written | nothing | one line in `CONFLICTS.md`: `dropped: fraud-2025/fraud25-gbm-v2.md (2026-11-11) > fraud-2025/fraud25-gbm-v1.md` |
+| `ask` on the big read path before the next dream | answered (it crashed in v0.4) | the drop rebuilds: 0.4 s for the 1,677 notes |
+
+- **The tombstone is the whole mechanism.** The build reads the line as a pass-through: a `supersedes:` that names a
+  dropped note becomes an edge to each note the dropped one had replaced, through further tombstones if those were
+  dropped too. Nothing else is stored, so a clone with no `_dream/` builds the same lineage; `tests/e2e.py` deletes
+  `_dream/` and checks it.
+- **A file that is gone is not a drop.** The dream writes and deletes nothing for it. It keeps where the note stood
+  (what it had replaced, what replaced it, what was built on it) in the manifest and says `C15` with the command, at
+  every dream until the file is back or the drop is recorded. `drop` on a file that is already gone works from that
+  record, or from the last graph when no dream has run since.
+- **Made from goes, built on stays.** A note whose every `source:` is dropped is dropped with it. A note that names
+  the dropped one on its `from:` line stays and says so. Following `from:` instead would take a median of 2 notes, 18
+  at the ninetieth percentile and up to 54 with one drop (K1).
+- **The end of a line.** When the dropped note was the newest and nothing had replaced it, the note it had replaced
+  becomes the newest left and its header says `its replacement … was dropped`. The plan did not say; this is the
+  reading that leaves a line with a current note. Dropping that one too is one more command.
+- **A folder** is one line, `dropped: churn-2025/ (date)`, and one more for each note in it that a note outside
+  still names: 2 lines for the 30 notes of `churn-2025/`, where one note of another project is built on one model.
+- **The crash.** A note that is gone stayed in the `superseded_by` of the note it had replaced, and `ask` puts a
+  successor above the note it replaced, so it opened a file that was not there. The rows-on-demand view now forgets
+  a gone note there, and reading a note's text survives a missing file.
+- `drop` prints what will go and what will be marked, and changes nothing without `--yes`. It never touches git: to
+  undo, restore the file and delete its line. A line whose note exists is reported (`C8`) and ignored.
+
+Unchanged: `tests/acceptance.py` 40 of 40, the three retrieval gates to the digit, the bundle. New in CI: the
+end-to-end run, on Python 3.9 and 3.13. Not done: the page does not show dropped notes, and `drop` takes one target
+a call.
+
+# Phase L (2026-11-11) — why the memory answered worse than grep, and what one call has to show
+
+Phase K ended on a table the owner did not accept: on both models the agent with the memory was graded below the
+agent with grep. His reading was that a memory should be the more accurate of the two at a fraction of the price,
+that the fault lay in the retrieval and in how it decides when to stop, and that thirty questions which one note
+mostly answers are too easy to need linkage across notes. This phase tests the three statements, changes `ask`
+(133 lines more in `memory.py`), and runs every question set again. Nothing else of the plan's steps 0 and 1 is
+started.
+
+```bash
+python3 eval/agent/why.py /tmp/w/memory                                   # L1: question by question, no model
+python3 eval/linkage.py ask /tmp/w/memory eval/questions/linkage-bank.jsonl   # L4: what one call shows, no agent
+python3 eval/agent/arms.py                                                # L2, L4, L5, L6: every arm, from the saved runs
+```
+
+## L1 — where the answers went wrong (`eval/agent/why.py`, no model)
+
+For each of the thirty questions: what the one call the skill tells an agent to make prints for it, set against the
+reference answer. Evidence is complete when every gold note is headed in the question's section and every number of
+the reference answer is in it. v0.4 as committed in 2b029cb:
+
+| batch | what it asks | one call prints | evidence complete | Haiku + memory marked down, either pass |
+|---|---|---|---|---|
+| P1 | ten projects, each named in its question | 38,499 characters | 10 of 10 | 2 |
+| C-h1 | ten questions about `churn-2026`, which none of them names | 25,322 | 3 of 10 | 6 |
+| P2 | preferences, rules, corrections | 29,881 | 10 of 10 | 0 |
+
+- All seven shortfalls are in C-h1, and five of the seven are marked down. The whole `churn-2026/` folder is 8,579
+  characters. `ask` printed three times that and less of it, because nothing in the questions says which project
+  they are about and other projects use the same words (`holdout-2025q4`, recall@10, velocity). The agent with grep
+  listed the folder and read it.
+- The agents with the memory made one `ask` call and answered: no second call in four of the five runs traced. An
+  output over about 30,000 characters is put in a file by the harness, and reading it is one more request.
+- Of the 23 questions with complete evidence, 3 are marked down in one pass or both. Two of them (P1 Q1, P1 Q3) are
+  marked down for Haiku with grep too: see L6.
+
+So the first cause is in the retrieval and not in the reader: the call hid part of what a folder read shows, and the
+agent took the call's silence for absence.
+
+## L2 — tell the agent to keep going, or show it more
+
+| arm | C-h1, of 10, two passes | all thirty | $ a batch of ten |
+|---|---|---|---|
+| Haiku + memory, v0.4 | 5/3/2 and 5/4/1 | 23/5/2 and 23/6/1 | 0.0129 |
+| … told to check every part of every answer and not to stop | 7/3/0 and 7/3/0 | 25/5/0 and 24/6/0 | 0.0155 |
+| … the first six notes of each question printed whole (phase K) | 7/2/1 and 7/2/1 | 23/6/1 and 23/6/1 | 0.0140 |
+| … the folder the call points at printed whole (`eval/agent/askarea.py`, an experiment, C-h1 only) | 8/2/0 and 8/2/0 | | |
+| Haiku + grep | 8/2/0 and 9/1/0 | 25/5/0 and 26/4/0 | 0.0167 |
+
+Telling the agent not to stop helps and costs a fifth more (7.7 requests a batch for 6.3). Printing the folder helps
+more and costs less than the shipped call: 228K tokens for the batch against 270K, because 8.6K characters that hold
+everything replace 25K that do not. Both halves of the owner's diagnosis hold; of the two cures the one in what the
+call returns is the better, and it is the one that was built.
+
+## L3 — what changed in `ask`
+
+One rule: an agent answers from what one call shows and takes its silence for absence, so a call is complete or it
+says that it is not.
+
+- **The folder, whole.** When at least half of a call's questions, and two, have a note of one project folder among
+  their first three, and the folder is under 16,000 characters, it is printed whole once at the end. Each of those
+  questions keeps five pointers into it and the line `(churn-2026/ is printed whole below: nothing else is recorded
+  there)`.
+- **The whole chain.** For a note a question names, when the question asks what it rests on or what came of it: a
+  `⇡` line with everything it rests on and a `⇣` line with everything that rests on it, through every `from:` step,
+  the notes one step away named apart from those reached through them (up to 40 names each way; v0.4 followed two
+  steps).
+- **The map.** `memory.py ask --list [-p folder] [--kind K] [--all]`: one line a note with what it was built on
+  (marked when that note was replaced), what it replaced, what replaced it and which notes of other folders use it;
+  with `-p`, what the folder rests on outside itself and what rests on it. A question whose answer is a set is read
+  off these lines. `ask` does not guess a list from a question's wording: phase K measured 0.47 of a set that way.
+- **Not the whole, said so.** A question that names a folder which is not printed whole gets the line `(the best
+  matches among the 30 notes of churn-2025/, not all of them: ask --list -p churn-2025 maps the folder)`.
+- **A note's kind** comes from its name and folder before the dreamer's reading (L7).
+
+`SKILL.md` step 1 tells an agent how to read each of the four, in a few lines.
+
+## L4 — questions that need linkage, inside one project (`eval/linkage.py`, exact, no judge)
+
+Thirty questions over 13 projects of the bank, five of each kind: every dataset a model rests on through any number
+of steps; every decision downstream of a dataset or feature; the note in force at the end of a line of replacements
+and what it is built on; the features two models share; the notes other projects built on one; the current models
+that still build on a replaced input. The true answer is computed from the notes' own `from:` and `supersedes:`
+lines, 1 to 5 notes each, and an answer is exact when the notes it lists are that set. With no agent, one `ask` call
+of v0.4 shows the whole set for 19 of the 30; the call of this phase for 25, and the map covers the other five.
+
+| arm | exact, of 30 | tool calls | requests | tokens | $ | seconds |
+|---|---|---|---|---|---|---|
+| Opus + grep | 30 | 9.7 | 11.7 | 665k | 0.6626 | 107 |
+| Haiku + grep | 30 | 9.3 | 11.3 | 640k | 0.0199 | 72 |
+| Haiku + memory, v0.4 | 28 | 13.0 | 12.3 | 817k | 0.0253 | 88 |
+| Haiku + memory, phase L, round 1 | 29 | 4.3 | 5.7 | 324k | 0.0134 | 39 |
+| … round 2 | 29 | 3.0 | 5.0 | 271k | 0.0144 | 34 |
+| … round 3, as committed | 30 | 5.0 | 6.7 | 409k | 0.0188 | 50 |
+
+Per batch of ten. The three rounds are the memory of this phase run three times, each on the script as it stood
+(`eval/agent/arms.py` says what each added).
+
+- Harder questions did not favour the memory of v0.4. They went against it: two misses, and more calls and more
+  money than grep on the same model, because `ask` had no answer to a set and the agent searched around it.
+- Rounds 1 and 2 missed the same question, twice: which current models of `churn-2025` build on a replaced input. Its
+  batch spans six projects, so no folder was printed whole, `ask` headed 16 of the folder's 30 notes without the
+  model that was the answer, and the agent made one call and wrote "none". Round 3 added the line that says the
+  section is not the whole folder; the agent ran the map it names and answered. This is the stop rule the owner
+  pointed at, and it is one line of output, not an instruction to the agent.
+- That line costs calls: 5.0 a batch against 3.0, and $0.0188 against $0.0144. Round 3 is 6% cheaper and 31% faster
+  than Haiku with grep, and 35 times cheaper and 2.1 times faster than Opus with grep, at the same 30 of 30.
+- Two answers of round 3 list the note their question names beside the set (`cu-uplift-v1` beside the line it starts).
+  The scorer takes that note as the question's subject; counted against the answers it is 28. No other run changes.
+- Grep is exact on this base on both models. A project here is one folder of 12,000 to 15,000 characters whose notes
+  name their inputs on a `from:` line, and an agent that reads the folder has the whole truth in front of it. The
+  memory cannot be more accurate than 30 of 30. Where it can be is where a folder read fails: links no line states,
+  one thing under two names, a folder too large to read, a question across folders.
+
+## L5 — across the whole memory (seven questions, exact)
+
+The answers are sets of 1 to 28 notes across the 1,677: every current model on a replaced input, everything outside
+a project that rests on it (three projects), every decision and every model replaced twice, every note built on a
+note of another project.
+
+| arm | exact, of 7 | tool calls | requests | tokens | $ | seconds |
+|---|---|---|---|---|---|---|
+| Opus + grep | 7 | 29 | 30 | 2,114k | 1.4188 | 294 |
+| Haiku + grep | 7 | 24 | 26 | 1,968k | 0.0842 | 178 |
+| Haiku + memory, phase L, round 1 | 5 | 12 | 14 | 892k | 0.0284 | 98 |
+| … round 2 | 7 | 10 | 12 | 757k | 0.0265 | 97 |
+| … round 3, as committed | 7 | 17 | 13 | 903k | 0.0306 | 109 |
+
+- Same answers, 46 times cheaper and 2.7 times faster than Opus with grep; against Haiku with grep, 0.36 of the price
+  and 0.61 of the time. This is the first set where the memory is clearly the cheaper of the two on one model.
+- Haiku with grep crossed the 100K line: two of its 26 requests carried over 100,000 tokens of prompt and are billed
+  at five times the price, $0.035 of its $0.084. The largest prompt with the memory was 92,189 tokens. That is under
+  the line and not far under it: the map of 147 models is one tool result of 38,000 characters.
+- Round 1 answered five of seven and the two misses were not the agent's: L7.
+
+## L6 — the thirty again
+
+| arm | correct / partial / wrong of 30, two passes | C-h1 | tool calls | requests | tokens | $ | seconds |
+|---|---|---|---|---|---|---|---|
+| Opus + grep | 29/1/0 and 29/1/0 | 9 and 10 | 18.7 | 19.7 | 1,742k | 1.5460 | 273 |
+| Haiku + grep | 25/5/0 and 26/4/0 | 8 and 9 | 8.7 | 8.3 | 485k | 0.0167 | 42 |
+| Haiku + memory, v0.4 | 23/5/2 and 23/6/1 | 5 and 5 | 5.3 | 6.3 | 293k | 0.0129 | 34 |
+| Haiku + memory, phase L, round 1 | 21/7/2 and 24/5/1 | 8 and 10 | 14.3 | 8.7 | 465k | 0.0148 | 47 |
+| … round 2 | 23/6/1 and 24/4/2 | 8 and 6 | 8.7 | 8.3 | 421k | 0.0154 | 42 |
+| … round 3, as committed | 25/4/1 and 25/4/1 | 8 and 8 | 4.7 | 6.7 | 342k | 0.0145 | 34 |
+
+- On C-h1, where v0.4 lost its answers, the memory goes from 5 of 10 to 8, which is what Haiku with grep gets. On P2
+  both get 10 of 10, on P1 both get 7.
+- Thirty questions and this judge cannot tell 25 from 26, or round 1 from round 3. The judge changes 32 of 280
+  verdicts between its two passes. The answers of round 1 were graded 23 and 25 earlier the same day, a grading that
+  was not kept, and 21 and 24 for this table. Every row is one run a batch, and round 1's run of P2 was graded 6 and
+  7 of 10 where rounds 2 and 3 got 10 on tool output that barely differs. The set does tell the Haiku arms from Opus
+  with grep at 29.
+- The five answers of round 3 marked down in both passes, read one by one. P1 Q1: the answer gives exp-303's own
+  figures (Gini 0.41 to 0.44) and the reference takes its 0.42 from exp-304; every arm is marked down on it, Opus
+  with grep in one pass of two. P1 Q3: asked what `sfc-hier-v3` depends on, the answer names the four notes it is
+  built on and the reference wants the features two steps back; they were on the `⇡` line in front of the agent.
+  P1 Q6: the answer adds figures the reference does not have. C-h1 Q8: it leaves out the six columns, with the
+  folder in front of it. C-h1 Q10: it takes "no purchase or payment" from a general rule note where a note of the
+  project says no card spend, and it reports a third note that disagrees with both. None is evidence the call failed
+  to show. Haiku with grep is marked down on four of the same five, in one pass or both.
+- The memory costs 0.87 of grep on Haiku here and is 107 times cheaper and 7.9 times faster than Opus with grep.
+
+## L7 — a note's kind: the name before the reading
+
+The index holds one reading per note, and the reading carried the note's kind. On this bank the dreamer's kind
+differs from what the name and folder say for 268 of the 1,677 notes: 84 notes named `exp-…` read as findings, 43
+models, 38 `ds-…` and 13 `feat-…` read as findings. A header that calls a dataset a finding misleads the reader, and
+`ask --list --kind model` left out models. Now the frontmatter `type:` decides, then the kind prefix in the name,
+then the folder's kind, then `…-vN`, and the reading only where none of those speaks.
+
+The same change showed what a prefix can do wrong. `inc-` marks incidents in the seed vocabulary and is this bank's
+code for the income-estimation project, so four models became incidents. The registry is where that is decided:
+the prefix came off the `incident` line of this bank's `KINDS.md`, with a comment. Round 1 of L5 ran before both
+were settled and missed two current models and three replaced lines, each a model filed as a finding or an
+incident; both grep agents had them. A base that an agent sets up should check each kind prefix against the readings
+before it trusts it. That check is not written.
+
+## L8 — the gates, before and after (`tests/retrieval_gate.py`, 326 questions, no model)
+
+| | gold notes headed | numbers | characters a question | stale: newer above, old marked | absence | alias |
+|---|---|---|---|---|---|---|
+| bank, v0.4 | 0.939 | 0.979 | 2,359 | 0.962, 1.0 | 1.0 | |
+| bank, phase L | 0.978 | 0.978 | 2,954 | 0.962, 1.0 | 1.0 | |
+| bank-index, v0.4 | 0.941 | 0.978 | 2,599 | 0.962, 1.0 | 1.0 | 0.821 |
+| bank-index, phase L | 0.973 | 0.978 | 3,138 | 0.962, 1.0 | 1.0 | 0.811 |
+
+The call prints a quarter more characters, and that is the price of the completeness: a folder whole, chains to the
+end. The floor on gold notes went from 0.93 to 0.96. The alias score lost one point and stays over its floor of
+0.80. `tests/acceptance.py` 40 of 40, the software gate unchanged, `eval/stability.py` all zeros on 1,149 questions
+(seeds, file order, no grep, alone and in sevens); it now leaves the notes of a folder printed whole out of the
+comparison between a call of ten and a call of seven, since which of them a question keeps as pointers depends on
+the call.
+
+## L9 — what the three statements come to
+
+1. *It is the retrieval and how it decides when to stop.* Yes, both. The call showed excerpts of look-alike
+   projects where the folder was a third of the size, and the agent stopped after one call because nothing told it
+   the call was partial. Both are fixed in what the call returns.
+2. *The questions are too easy to need linkage.* Yes, and harder ones made v0.4 look worse, not better: it had no
+   way to answer a set. With the chain and the map the memory answers all 37 linkage questions exactly.
+3. *The memory should be more accurate, at a fraction of the price.* Not on this base, and the base is why. An
+   agent with grep gets every set question right here on both models, so the most the memory can do is tie, and it
+   now ties: 30 of 30, 7 of 7, and 25 against 25 or 26 on the thirty, a set that cannot separate them. The price is a fraction against Opus with grep,
+   35 to 107 times. Against grep on the same model it is 0.87 and 0.94 on questions inside a project and 0.36 across
+   the memory. A request carries about 35,000 tokens of harness whatever the tool returns, so the saving is in the
+   number of requests and not in the characters, and it is small where a folder read takes few.
+
+What is not shown. The memory has not been more accurate than grep anywhere, because nothing here asks for what grep
+cannot do. The bank is tidy: one folder a project, every link on a `from:` line, one name a thing. The test that could
+show it needs links no line states, names that differ between notes, and folders too large to read, and it needs
+several runs a row and a grader that agrees with itself. That is the 100-question evaluation of the plan's step 2,
+and its design should start from this section. The Opus arm with the memory was not run again after the change.
+
+# Phase K (2026-11-11) — the v0.5 plan grilled against the code that ships
+
+The first draft of the v0.5 plan (commit e78eb8f) was written to be argued with. The owner answered with ten points
+(`PLAN.md` §1): an open contract with one mandatory record, a base that an agent sets up, a drop that reaches what
+came from a note, absorbing other knowledge bases in general, retrieval first, and no over-engineering. Before the
+plan was rewritten, six experiments asked what v0.4 already does about each. No shipped code changed in this phase.
+
+## K1 — the probe (`eval/contract_probe.py`, no model, under a minute)
+
+```bash
+python3 eval/bank/assemble.py eval/bank/generated tests/fixture/memory /tmp/w/memory
+python3 eval/real/bank-index/restore.py /tmp/w/memory
+python3 skills/memory-dream/scripts/memory.py --root /tmp/w/memory dream
+python3 eval/contract_probe.py /tmp/w/memory        # works on copies; prints the same lines on every run
+```
+
+| experiment | what was done | result |
+|---|---|---|
+| 1 drop | `fraud-2025/fraud25-gbm-v2.md` deleted (5 notes built on it; it had replaced `fraud25-gbm-v1`; `fraud26-gbm-v1` had replaced it), then a dream | the derived graph is clean: the 1 thing and the 8 links that rested only on it are gone, no evidence and no mention points at it. Lineage is not: `fraud25-gbm-v1` is no longer superseded and `ask` shows it without its SUPERSEDED mark. The 5 notes built on it stay, with 6 `C2` lines ("… not found"). Its reading stays in the cache. 23 of the 1,677 notes sit in the middle of a chain like this one; 193 are at a live end |
+| 2 built on | every note's descendants through `from:`, any depth | 1,049 notes have some; median 2, mean 5.9, 90th percentile 18, at most 54 across three projects (`ds-f25-txn-2024-2025`) |
+| 3 copy in | the software fixture (28 notes, 3 areas) copied under `ext/`, then a dream | lineage kept, 42 of 42 edges; the 3 areas become 1; 3 notes lose their kind (2 preferences and 1 rule become plain notes), because a kind by area reads the first folder |
+| 4 absorb | a graph in the shape another system's model writes (`eval/absorb/policy-kb`: 11 entity cards, 12 relations citing 3 source texts) turned into 14 notes and 14 answers in `_dream/pending/`, then a dream | in through the file-mode socket in 0.4 s with no call and no change to the code. Of the 12 relations 7 are stated on one line of the source they cite, 2 in that source on different lines, 3 name a thing the source never mentions and were refused. 9 links: 3 read through `EDGES.md` (`approved-by` and `owned-by` → `owned-by`, `part-of`), 1 on a type the bank's review had admitted, 5 kept as `other/<word>`. 4 of the 11 things are things the bank already had and became one entity each. A question across the two heads 4 policy notes among 12, the first at the top. Side effects: the cards became the home of 2 bank things that had none; of the bank gate's 326 questions 21 print something else after the absorb and 17 of them now head an absorbed note; the cards' `type: entity` became their kind; a source named `…-v3` was filed as a model. `rm -r` and a dream: the graph equals the one before the absorb; 14 of 14 readings are still in the cache |
+| 5 documents | five specifications of this repository (111,059 characters) as notes, whole and split at `## ` headings | whole: 5 notes, 6 of 6 hand-made questions answered from the right document in 1,789 characters a question. Split: 55 notes, 6 of 6 from the right section in 2,560. Six questions are a smoke test, not a benchmark |
+| 6 sets | 20 questions "list every <kind> of the <area> project that is current", sets of 7 to 47 live notes | `ask` heads 0.30 of a set, names 0.47 of it anywhere and all of it for 1 question in 20, in 2,794 characters; the whole set at one line per note would take 1,877 |
+
+## K2 — five arms: Opus and Haiku, with the memory and with grep (`eval/agent/arms.py`, no model)
+
+Later the same day the owner set the bar: much cheaper and faster than an Opus agent with grep, at similar answer
+quality, with the work on Haiku 5.5. Phase G had Opus on both arms, so that comparison had never been made. The
+three batches of phase G (P1, C-h1, P2) went to Haiku 5.5 subagents with the prompts of BUILD-GUIDE §7.3 on the
+bank-index world (`eval/agent/make_haiku_arm.py`): three with the memory, three with the bare notes, and three with
+an experiment that prints the first six notes of each question whole (`eval/agent/askfull.py`). Every answer, the
+Opus answers of phase G included, was then graded twice by the judge of `eval/judge.py` (`judge-H.json`).
+
+| arm | correct / partial / wrong of 30, two passes | tool calls | requests | tokens | $ | seconds |
+|---|---|---|---|---|---|---|
+| Opus + grep | 29/1/0 and 29/1/0 | 18.7 | 19.7 | 1,742k | 1.5460 | 273 |
+| Opus + memory | 22/7/1 and 24/6/0 | 5.7 | 6.0 | 498k | 1.0683 | 204 |
+| Haiku + grep | 25/5/0 and 26/4/0 | 8.7 | 8.3 | 485k | 0.0167 | 42 |
+| Haiku + memory | 23/5/2 and 23/6/1 | 5.3 | 6.3 | 293k | 0.0129 | 34 |
+| Haiku + memory, notes whole | 23/6/1 and 23/6/1 | 6.3 | 7.0 | 334k | 0.0140 | 38 |
+
+Each figure is per batch of ten questions; dollars at each model's own prices (Opus 5.5: $4, $0.20 cached, $5 cache
+write, $20 out per million; Haiku 5.5 under 100K tokens a prompt: $0.10, $0.01, $0.125, $0.50). The Haiku runs read
+their prompt from a file, one tool call each, taken out of the count. Every Haiku request stayed under the 100K
+line; the largest prompt was 88,671 tokens, about 35K of each being the harness itself.
+
+- Haiku with the memory is 120 times cheaper and 8.2 times faster than Opus with grep; Haiku with grep 92 and 6.4.
+  On one model the memory costs 0.69 (Opus) and 0.77 (Haiku) of grep.
+- On both models the grep arm is graded better than the memory arm, and only memory arms have a wrong answer.
+  Printing notes whole does not change the count.
+- The misses of the memory arms, by question: C-h1 Q6 (why recall@10 is the metric) is wrong in all three, because
+  `ask` heads twelve notes that use the word and not `metric-recall-at-10.md`; C-h1 Q4 (`holdout-2025q4`) mixes a
+  1.2M-account set with a 412,600-row set of the same name; P1 Q3 (the inputs of `sfc-hier-v3`) is partial in four
+  arms, and only Opus with grep names all four inputs.
+- The judge is coarse. Its two passes differ on 14 of 150 verdicts, and on 2026-11-01 it graded these same Opus
+  answers 23/7/0 on both arms. The table of phase G and the README's "23 / 7 / 0" are that earlier grading.
+
+## K3 — how long a pointer into code stays right (`eval/pointer_probe.py`, git only)
+
+Every definition line of an earlier version of `memory.py` taken as a pointer written that day, in three forms,
+and looked up in the file as it is now:
+
+| versions back | pointers | right by line | found by its quoted text | found by its symbol |
+|---|---|---|---|---|
+| 1 | 195 | 41% | 97% | 100% |
+| 5 | 174 | 0% | 96% | 100% |
+| 10 | 164 | 0% | 88% | 96% |
+| 20 | 83 | 0% | 75% | 95% |
+| 29 | 80 | 0% | 46% | 70% |
+
+## K4 — a handoff decomposed by Haiku 5.5 (`eval/decompose_probe.py score …`, no model)
+
+One call on the HANDOFF.md of that day (14,220 characters, 14 sections; `eval/real/handoff-claims/`), asking for
+standalone claims, each with the exact text it rests on. The method is the owner's claims base's, without its
+fuzzy step.
+
+- 95 claims returned; the gates keep 87. No quote was missing from its section and no number differed. Refused: 5
+  for "a negation the quote lacks", all false alarms (the claim says "with no index", which the table's header says
+  and its row does not), and 3 thin ones (a sentence about a command, quoted as the command).
+- About 5.2K tokens in and 9.9K out: $0.0055. The subagent that carried the call ended at 94K tokens of context.
+- Asked eight questions: the document whole puts the answer in what `ask` prints for 5, at 616 characters a
+  question; the 87 claim notes for 5, at 1,882. Two of the eight facts are in no claim, and one true claim was among
+  the refused.
+- The free tags came out as 87 different words on 87 notes.
+
+## K5 — what an independent review of rev 2 found, checked here
+
+A second agent was given rev 2 and the code and asked to break it. Its confirmed findings that are also true of
+v0.4:
+
+- `MEMORY_WIDE=100`, a note deleted, then `ask`: exit 1, `FileNotFoundError`. A big memory or a store cannot answer
+  between a deletion and the next dream.
+- With a model command set, `dream` never reads the answer files in `_dream/pending/`: the socket of K1's
+  experiment 4 works only in file mode.
+- `README.md` and `INDEX.md` at any depth, and every file that is not `.md`, are skipped without a word.
+- Identity on the bank: 3,216 names as written, 3,190 after folding, 3,175 after `ALIASES.md`, 2,972 after the
+  surface rule: 203 merges nobody judged. The name-alike proposer's 87 pairs: 14 the same, 73 not.
+
+## K6 — what it changed
+
+`PLAN.md` is rev 3 and `CONTRACT-2.md` goes with it: the script does the exact work, cheap agents read in packets
+under the 100K line and leave one line per decision, a drop is a command that leaves a tombstone, an absorbed base
+is data that stays apart until joined, pointers are checked for free, and the retrieval work is aimed at the three
+misses of K2. Two defects of v0.4 are now in the README's limits.
+
+Checked at the end, shipped code untouched: 40/40; bank 0.939 · 0.979; software ok; bank-index 0.941 · 0.978 ·
+alias 0.821; the bundle fresh.
+
+# Phase J (2026-11-11) — the same answer every run, on every machine, in any company
+
+The work moved to a second machine: macOS, Python 3.9.6, BSD grep, where phases G–I had run on Linux, Python 3.13 and
+GNU grep. Everything passed there — 38/38, the three gates — but one figure did not reproduce: alias questions read
+0.821 on Linux, 0.818 here, and 0.816 on the next run of the same command. The script the README calls deterministic
+was not quite.
+
+## J1 — what moved (`eval/stability.py`, no model)
+
+1,149 questions on the indexed bank, ten per call: 719 alias questions, the 326 bank questions, 104 tasks (`eval/taste`).
+Each variant is compared with a first run, question by question. Questions whose printed section / order of notes /
+set of notes differs, on the script as phase I left it:
+
+| against the first run | alias (719) | bank (326) | tasks (104) |
+|---|---|---|---|
+| another hash seed | 4 / 3 / 1 | 2 / 0 / 0 | 3 / 2 / 0 |
+| a third hash seed | 10 / 6 / 2 | 2 / 0 / 0 | 2 / 0 / 0 |
+| grep's files listed a–z | 1 / 1 / 1 | 1 / 1 / 1 | 2 / 2 / 2 |
+| grep's files listed z–a | 1 / 1 / 1 | 1 / 1 / 0 | 2 / 2 / 2 |
+| asked alone, not in tens (every 4th question: 180, 82, 26) | – / 1 / 1 | – / 0 / 0 | – / 4 / 2 |
+
+On the routed read path of big memories (`MEMORY_WIDE=100`) the hash seed moved more, and the score with it: 14 and 17
+alias sections, 10 and 13 sets of notes, and under one seed two alias questions lost their gold note (558 → 556 of 719).
+Tasks asked alone got other notes in 3 of 26.
+
+On the default path the headline numbers held in every run (alias 588 of 719, bank gold 0.9413 with 274 complete).
+What moved was which of several equally scored notes was shown, and for a task whose preferences came along: "prepare
+the materials for the weekly collections stand-up" brought one person's three preference notes or a glossary entry,
+depending only on the order grep listed the files in.
+
+## J2 — three causes, three small fixes (kept)
+
+1. **Sums in a set's order.** The patterns a line matches are a set, and a note's score added their weights in the
+   set's order, which changes with Python's per-process hash seed and with the other questions of the call. The same
+   floats added in another order differ in the last bit, and notes that tie stop tying. Now `math.fsum`: the exact sum,
+   whatever the order.
+2. **Ties left to arrival.** The six notes whose lineage is followed, the three house notes read for a person's name
+   and the areas a big memory routes to were cut from lists sorted by score alone. Equal scores kept the order grep
+   listed the files in — the filesystem's, which differs between machines — or the order a set gave. Every sort now
+   ends on the path (lines on their number, areas on their name).
+3. **A task read its neighbours' lines.** The preferences step reads the three best house notes for a person's name. It
+   read every line any question of the call had matched, so an unrelated question could bring a person in. It now
+   reads only the lines the task's own words matched.
+
+Also: the `names` rows of `index.db` are written sorted. They were the one part of `_dream` that differed between two
+dreams of the same notes under different hash seeds (the same rows in another order; nothing read the order).
+
+After these three: 0 in every cell of the table above, on both read paths, with the questions asked alone, in sevens
+and in tens. But the first CI run on them read alias 0.819 on Linux against 0.818 on macOS: one question still apart
+between two machines with the same code, the same notes and the same index. Two more causes, found from there:
+
+4. **A headline given to the newer file.** When notes tie for a thing's headline (a title-line mention, the same kind,
+   the same date), the build took the file modified last. Git keeps no modification times, so every clone decides
+   these ties by the order its files happened to be written in. With the notes' times set in two opposite orders and
+   nothing else changed, 19 of the bank's 1,325 things got another headline; 13 of them have no note of their own, so
+   the headline is the note answers and the alias score are read from. Ties now go to the first note by path.
+   (Listing the directories in another order changed nothing in the graph; that was checked too.)
+5. **No grep, other answers.** The Python matcher that stands in on a machine with no grep returned the registries
+   (ALIASES.md, EDGES.md …) as if they were notes: 87 alias, 18 bank and 42 task answers of the 1,149 printed differently
+   from the grep path. It skips them now, as the grep path always did: 0 differ. BSD grep in the C locale and in a
+   UTF-8 locale already agreed on every answer.
+
+| | before | after 1–3 | after 4–5 |
+|---|---|---|---|
+| bank gate: gold · numbers · characters | 0.939 · 0.979 · 2,358 | 0.939 · 0.979 · 2,359 | the same |
+| software gate: gold · numbers | 1.00 · 1.00 | 1.00 · 1.00 | the same |
+| bank-index gate: gold · numbers · characters | 0.941 · 0.978 · 2,598 | 0.941 · 0.978 · 2,599 | the same |
+| bank-index gate, alias: macOS | 0.816 to 0.818 | 0.818 | 0.821 |
+| bank-index gate, alias: Linux (CI) | 0.821 | 0.819 | 0.821 |
+| routed path: alias questions with their gold note (719) | 556 to 558 | 558 | 560 |
+| tasks with every gold note headed (104) | 19 | 21 | 21 |
+| `eval/taste/score.py`, tasks: preferences · house rules | 102/109 · 104/218 | 103/109 · 105/218 | the same |
+| … holdout | 99/110 · 96/193 | 99/110 · 97/193 | the same |
+| … tasks, with the index | 102/109 · 100/218 | 103/109 · 102/218 | the same |
+| … holdout, with the index | 94/110 · 97/193 | 94/110 · 98/193 | the same |
+| 1,149 questions, seconds | 49 | 49 | 49 |
+
+Fixes 1 and 2 move no number in this table; fix 3 moves the task rows, up by one or two notes; fix 4 moves the alias
+row, because it changes which note 19 things point at. The gold notes of the 326 bank questions never moved.
+
+After the five, the two machines print the same line for all three gates, digit for digit: CI on d725562 (Linux, GNU
+grep, Python 3.13) and the Mac (BSD grep, Python 3.9.6) both read bank 0.939 · 0.979 · 2,359 characters, software
+1.00 · 1.00 · 1,568, bank-index 0.941 · 0.978 · 2,599 · alias 0.821, stale 0.962 / 1.0, absence 1.0. That the alias
+figure lands on phase I's 0.821 is chance: phase I's came from one checkout's file times.
+
+A42 holds all five: seven notes with one score for six lineage seeds print the same under three hash seeds, with
+grep's files listed forwards, backwards and as found, and with no grep; a task gets the same preferences beside another
+question as alone; two notes that tie for a headline give the same headline whichever file is newer. Each line of it
+fails when its own fix is taken out, and the previous script fails at the file-order line.
+
+## J3 — left as it is
+
+- In a call of several questions, a picked note's spare line slots are filled with lines its neighbours' words matched:
+  the lines under a note (not the notes) still depend on the company. Every published character count includes them, so
+  changing it re-bases them all. Open.
+- The 168,141-note world was not re-run. Its routing changes only between areas that score exactly the same.
+- A note with no date of its own takes its file's modification date, and a fresh clone resets that to the day of the
+  clone; a note's date ranks before the path in the headline rule. Every one of the bank's 1,677 notes carries a date,
+  so nothing here depends on it. Open for memories whose notes do not.
+- On this Mac the Python matcher answered the 1,149 questions in 22 s and BSD grep in 49 s. grep stays the default;
+  not looked into.
+
+## J4 — from the handoff's open list
+
+- CI had run: four runs on `production-readiness`, the last (a4d53c0) green on all six jobs. The one red run (5a28021)
+  was the bundle-freshness job, fixed by the commit after it.
+- `memory.py check | head` no longer ends in a BrokenPipeError: a reader that leaves early ends the run with exit 0
+  and nothing on stderr, whether the pipe closes before the last flush or in the middle of a long answer (A43; the
+  previous script exits 120 with the error).
+- BUILD-GUIDE §8 "Results to expect" carried round-4 numbers (0.882 / 0.970 at 1,677 notes); it now carries the
+  shipped code's, with the cells that were not re-run labelled.
+
+Suite 40/40 on Python 3.9.6 and 3.13; the bank, software and bank-index gates.
+
+## J5 — a result recovered: the taste agent eval of 2026-10-31
+
+BUILD-GUIDE §7.6 described an agent eval whose outputs were never committed: they sat in a local worktree at 904fe5e.
+They are in `eval/taste/` now (`runs/`, `judge-T-*.json`, `usage-T.jsonl`, `harness.json`, `collect.py`), as they were.
+Two batches of ten tasks per arm (T1 names the person, T2 only their meeting or audience); agents list the choices the
+notes support, a Haiku judge counts which applicable notes each plan follows. On the code of 2026-10-31, not re-run:
+
+| arm | preferences followed | house rules followed | contradicted | tool calls | cost units | seconds |
+|---|---|---|---|---|---|---|
+| memory | 41 / 42 | 57 / 68 | 4 | 14.5 | 415k | 295 |
+| grep | 42 / 42 | 60 / 68 | 3 | 30.5 | 702k | 485 |
+
+The memory arm is a preference and three rules short for 0.48× the tool calls, 0.59× the cost and 0.61× the time: the
+same shape as the question evals, with n = 2 batches per arm. The plain-task arm (`P-*` in `collect.py`: nothing said
+about notes) was set up and never ran.
+
+The judge files of both agent evals were keyed by the run file's path, which on one machine was a home directory;
+they are keyed by its name now, and `eval/judge.py` and `eval/taste/judge.py` write the name.
+
+# Phase I (2026-11-02) — the real index rebuilt and kept, what it is worth, and typed links for input questions
+
+## I1 — the index of the bank, rebuilt with Haiku and kept in the repository
+
+1,677 notes indexed through `tests/haiku_cmd.py`: 1,687 extraction calls (10 retries), **$2.69**, $0.0016 per call, 58%
+of input tokens from the cache, 0 unusable answers (C3 = 0). The first 288 notes ran at `-j 8` at 28 notes a minute: a
+wave of `-j` calls waits for its slowest call (latency p50 10.5 s, p90 15 s, max 21 s), so the pool was about a third
+busy; the rest ran at `-j 16` at about 48 a minute, 28.5 minutes. Four review calls ($0.03) in three passes cleared the
+queue: 14 entity pairs merged and 73 kept apart in ALIASES.md; 81 conflict verdicts in CONFLICTS.md
+(5 supersessions, 68 compatible, 8 left to a person; C10 went 83 → 8); 7 relation labels over the bar, 6 admitted
+on probation (beats, compared-with, compared-against, lifts, removed-from, excluded-from) and 8 thing types (experiment,
+decision, project, finding, channel, question, campaign, pilot). Graph: 1,325 entities, 3,119 relations, 59 off-shape
+relations (C12), 94 ungrounded items dropped (C4).
+
+The readings (one JSON per note content, keyed by sha) and the reviewed registries are now in `eval/real/bank-index/`;
+`restore.py` plus a model-free `dream` rebuilds the graph with 0 calls — relations identical to the live index, verified —
+so every "with the index" number below reproduces from the repository (`tests/retrieval_gate.py bank-index`, in CI).
+
+Seen on the way: four of the eight admitted thing types are kinds of note (experiment, decision, finding, question) — the
+dreamer names notes as things. They are candidates for the `drop:` line of TYPES.md; left as the review wrote them so
+the record matches the files.
+
+## I2 — what the index is worth for answers, on this index (326 questions, typed links off)
+
+| | no index (`MEMORY_NO_INDEX=1`) | the index | F9, the previous index: no index → index |
+|---|---|---|---|
+| gold notes headed | 0.937 | 0.933 | 0.938 → 0.946 |
+| numbers present | 0.979 | 0.978 | 0.979 → 0.978 |
+| precision | 0.612 | 0.590 | 0.616 → 0.597 |
+| complete answers | 272 | 270 | 271 → 275 |
+| characters per question | 2,368 | 2,484 (+4.9%) | 2,373 → 2,487 |
+| stale: successor above the old note | 0.971 | 0.962 | — |
+| scattered evidence, all gold | 0.782 | 0.774 | — |
+| alias questions, gold headed | 0.771 | **0.821** | 0.829 → 0.893 |
+
+Across two real indexes the index moves gold recall by less than a point in either direction; it buys alias questions
+(+5 to +6 points) and costs 5% characters. The README's "what the index buys" now says so.
+
+## I3 — typed links: one hop lands where lineage already is; two hops reach the inputs of inputs (kept)
+
+`typed_links()` in `rank`: for a thing the question names by id, the notes of the things the index links it to, as
+one-liners (header + `# ` line) like the lineage relatives of F1. Traced on a partial index first: for "what does
+aml-xgb-v2 use as inputs?" one hop over `uses` found three feature notes — all already headed, because the model note's
+`from:` lists them and the lineage one-liners had them. The four gold notes still missing were two steps out: the inputs
+of the predecessor (v2 replaces v1; v1 was built on structuring and new-counterparty features and the dispositions
+table) and the dataset a feature was built from. So the walk became: one hop over the relation types the question's
+words point at; for input questions a second hop — the inputs of the inputs and the predecessor's inputs — through
+typed relations and `from:` lineage alike, "what uses X" walking the other way; each linked thing as its own note or
+headline note at the live end.
+
+A. Every cued type (owner, holdout, metric, version too), `MEMORY_RELATION_MODE=cue`:
+
+| variant | gold | complete | chars/q | dependency gold | dependency complete (of 40) | precision | scattered |
+|---|---|---|---|---|---|---|---|
+| off | 0.933 | 270 | 2,484 | 0.853 | 24 | 0.590 | 0.774 |
+| 1 hop, 4 lines | 0.936 | 271 | 2,583 | 0.874 | 25 | 0.565 | 0.778 |
+| 2 hops, 4 lines | 0.938 | 272 | 2,630 | 0.897 | 26 | 0.554 | 0.782 |
+| 2 hops, 8 lines | 0.941 | 274 | 2,739 | 0.920 | 28 | 0.540 | 0.790 |
+| 2 hops, 12 lines | 0.943 | 276 | 2,824 | 0.930 | 29 | 0.533 | 0.798 |
+| any type, 1 hop, 4 lines (`always`) | 0.937 | 271 | 2,772 | 0.874 | 25 | 0.498 | 0.778 |
+
+B. Input questions only (`inputs`: the walk runs when the question's words point at uses, trained-on or part-of):
+
+| variant | gold | complete | chars/q | dependency gold | dependency complete | precision | scattered |
+|---|---|---|---|---|---|---|---|
+| off | 0.933 | 270 | 2,484 | 0.853 | 24 | 0.590 | 0.774 |
+| 2 hops, 6 lines | 0.941 | 273 | 2,581 | 0.917 | 27 | 0.567 | 0.786 |
+| **2 hops, 8 lines (kept)** | **0.941** | **274** | **2,598** | **0.920** | **28** | 0.565 | 0.790 |
+| 2 hops, 12 lines | 0.942 | 275 | 2,619 | 0.930 | 29 | 0.563 | 0.794 |
+
+Numbers 0.978, stale 0.962 and alias 0.821 in every row: the walk adds notes, it moves nothing else. Kept: inputs, two
+hops, eight lines — gold 0.933 → 0.941, four more complete answers, dependency questions 0.853 → 0.920 and 24 → 28
+complete of 40, scattered evidence 0.774 → 0.790, for +4.6% characters (+114 per question): 9,300 characters per extra
+complete answer, dearer than the lineage one-liners of F1 (3,900) and the index's own 6,500 of F9, but spent only on the
+questions it is for. Against no index at all the index now reads +0.4 gold, +2 complete, +6.7 points on dependency
+questions and +5.0 on alias questions for +9.7% characters. Not kept: one hop (+1 answer for +4%), any-type cues (the same
+gain for +10%), `always` (+12% for +1). Suite 38/38; the bank, software and bank-index gates; store parity 11/11.
 
 # Phase H (2026-11-01) — a class tree, chains to the live end, shapes, and the graph view
 

@@ -35,7 +35,7 @@ _Part 1 of 9 · online-build-bundle.md_
 | mode | goal | what the agents do | cost |
 |---|---|---|---|
 | **R — reproduce** | confirm the shipped skill works and its numbers hold | run P0, P9, P10 (whichever eval tiers you choose) and P11 against the code as it is | P0+P9: $0, ~1 min. P10: see its tiers |
-| **B — rebuild** | write the skill again, clean-room, and confirm it matches | run P0 → P11 in order. The reference code is kept aside as an oracle and is never copied | ~1,900 lines of Python + 600 lines of HTML; the tests cost $0 |
+| **B — rebuild** | write the skill again, clean-room, and confirm it matches | run P0 → P11 in order. The reference code is kept aside as an oracle and is never copied | ~3,200 lines of Python + 1,400 lines of HTML; the tests cost $0 |
 
 Mode B setup (P0 does this): on a new branch, move the reference to `reference/skills/memory-dream/`, which agents
 may **read for behaviour, not copy**. Leave `tests/` and `eval/` where they are: they are the contract.
@@ -147,8 +147,9 @@ enforces it. Build P6–P8 against the contract, and bump `SCHEMA` when a field 
 
 ### 2.5 Vocabularies (constrained open), the registries and conflicts
 
-The domain is three registries at the memory root, seeded by the first dream and read before every command; the
-extraction prompt is fixed guidance filled from them. `KINDS.md`: kinds of note with prefix, area, family, role and the
+The domain is four vocabularies at the memory root under one rule (the skill's `guides/vocabulary.md`): three seeded
+by the first dream and read before every command, and `TAGS.md`, which has no seed. The extraction prompt is fixed
+guidance filled from all four. `KINDS.md`: kinds of note with prefix, area, family, role and the
 digest, conflicts and answers flags. `TYPES.md`: types of thing with aliases, family, `not:` and a `drop:` line; its own
 `promote`, `budget: 40`, `probation`. `EDGES.md`: eight seed relation types `uses produces part-of trained-on
 evaluated-on measured-by replaces owned-by`, each with `aka:` aliases (`~` = read in reverse) and a `shape:` (the usual
@@ -158,8 +159,15 @@ Every extracted entity carries a `type` and a `label` likewise; a thing that fit
 (`canon_occ`), a word on `drop:` is not a thing. EDGES.md settings: `promote: 5 uses, 5 notes, 2 areas` (a label is
 offered to the review only over this bar), `budget: 24` (types), `probation: 60 days` (a `(proposed <date>)` type still
 under the bar is demoted to a label), `pack: software | research | ops` (`PACKS`; `KIND_PACKS` and `TYPE_PACKS` for the
-other two files). One gate (`vocab_gate`) serves relation labels and type words. The review answers `alias T`,
-`alias ~T`, `new: <definition>`, `label` or `drop` for labels, the same for type words under `etypes` (a new type with
+other two files). `KINDS.md` takes the same settings (5/5/2, `budget: 40`) and `aka:`; a keeper's `other: <word>` for
+a note no kind fits is kept as `kind_word` and the note counts as `note` until the file has the kind. `TAGS.md`:
+`- tag: definition | aka: | family:`, `promote: 3 uses, 3 notes, 1 area`, `budget: 30`; tags come from notes' `tags:`
+lines and from the keepers' readings (up to three a note, from the TAGS section of the prompt, which with the
+reply's `tags` key, last, is there only once TAGS.md lists a tag). One gate
+(`vocab_gate`) and one admission (`apply_terms`) serve relation labels, type words, kind words and tag words; a
+`label` answer is written on the file's `keep:` line (`word ×uses (date)`) and the word is offered again only once
+its uses double. The review answers `alias T`, `alias ~T`, `new: <definition>`, `label` or `drop` for labels, the
+same for type words under `etypes`, kind words under `kinds` and tag words under `tags` (a new line with
 `| family: <F>`), `same` / `different` for entity pairs, and `<a> supersedes <b>` / `compatible` / `unsure` for
 conflicts; the code admits `new` only within the budget and records conflict verdicts in `CONFLICTS.md`. A registry
 edit re-derives the graph from the cached readings (0 calls, no note re-read); a type line removed while readings use
@@ -206,7 +214,7 @@ _Part 2 of 9 · online-build-bundle.md — phases P0–P5_
   the reference suite once to record the baseline. In Mode B, create the branch `rebuild/<date>` and move the
   reference: `git mv skills/memory-dream reference/skills/memory-dream`, then `mkdir -p skills/memory-dream/{scripts,assets,agents}`.
 - **Exit conditions:**
-  - [ ] `python3 tests/acceptance.py` on the untouched branch prints `35/35 passed`. Record the time; it is
+  - [ ] `python3 tests/acceptance.py` on the untouched branch prints `40/40 passed`. Record the time; it is
         about 25 s.
   - [ ] Mode B: `test ! -e skills/memory-dream/scripts/memory.py && test -e reference/skills/memory-dream/scripts/memory.py`
   - [ ] Note whether `claude` (the Claude Code CLI) is on PATH. It is needed only for P9b and P10.
@@ -270,7 +278,7 @@ _Part 2 of 9 · online-build-bundle.md — phases P0–P5_
 - **Do:**
   - Fold ids: lowercase, and turn runs of space `_` `.` `-` into `-`.
   - Run union-find: ALIASES lines force merges; `not:` pairs and version pairs (ids that differ only in digits)
-    never merge.
+    never merge, and no rule merges two ids that a reading links to each other (a forced line that does is C19).
   - Apply the surface rule: when exactly one other entity writes this id as a surface form, and it has ≤ 3 users,
     merge them.
   - Keep an entity when it has a home note, is mentioned in ≥ 2 notes, or is named in ALIASES. Drop file-like ids.
@@ -280,8 +288,9 @@ _Part 2 of 9 · online-build-bundle.md — phases P0–P5_
     is kept as `other/<label>` with evidence `path:line`; labels are counted by uses, notes and areas; those over the
     `promote` bar are offered to the review unless the budget is full (then C7 names them); the rest are summarised
     in one C7 line. Types marked `(proposed <date>)` still under the bar after the probation are listed for demotion.
-  - Review candidates for entities: same type, a shared rare surface form, or difflib ≥ 0.85. Never queue a pair with
-    two different home notes.
+  - Review candidates for entities: same type and a shared rare surface form; no string distance. Never queue a pair
+    with two different home notes, or one that a note links. The review and the curator read one card per thing
+    (type, written forms, what its own note says it is, what it is linked to, a line), and a pair what both link to.
   - Conflict candidates: two live `…-vN` siblings in one area (`shared: ["version"]`), two live notes with the same
     title (`["same title"]`), or live notes of one kind (decision, model, finding) in one area, not linked, sharing an
     id-like title token or two rare title words; pairs decided in CONFLICTS.md are not offered again; `- a > b`
@@ -293,6 +302,8 @@ _Part 2 of 9 · online-build-bundle.md — phases P0–P5_
   - [ ] `python3 tests/acceptance.py A19` passes: 1,000 notes, merge < 1 s, review candidates < 2 s.
   - [ ] `python3 tests/acceptance.py A34 A35 A36 A37` passes once P5's review exists (promotion gate and packs,
         probation, budget, conflicts).
+  - [ ] `python3 tests/acceptance.py A44 A45 A46 A47 A48 A49` passes once P5's review and curator exist (tags and
+        kinds through the same loop, `keep:` lines, a tag's family on the graph, identity by evidence, C19).
 
 ### P5 — The dreamer: prompts, grounding, modes, review, cache
 
@@ -542,9 +553,9 @@ _Part 4 of 9 · online-build-bundle.md — phases P9–P11, handoff, done, traps
 ### P9 — Integration
 
 - **P9a, deterministic (required):**
-  - [ ] `python3 tests/acceptance.py` prints `35/35 passed` in under 60 s, and `memory.py check` on the fixture
+  - [ ] `python3 tests/acceptance.py` prints `40/40 passed` in under 60 s, and `memory.py check` on the fixture
         starts with `contract: schema 1 ok`.
-  - [ ] Mode B: `wc -l skills/memory-dream/scripts/memory.py` is within ±30% of the reference's ~1,900 lines. Report
+  - [ ] Mode B: `wc -l skills/memory-dream/scripts/memory.py` is within ±30% of the reference's ~3,200 lines. Report
         the number; it does not gate.
   - [ ] Mode B: `diff <(sed -n '/^EDGES_SEED/,/^"""$/p' reference/…/memory.py) <(… new …)` is empty, and the same
         holds for `KINDS_SEED`, `TYPES_SEED`, `EXTRACT` and `REVIEW`.
@@ -639,7 +650,7 @@ or to a fresh worker given the packet, at most twice. After that, it stops and r
 
 ## Appendix A — the contract surface, verbatim: `skills/memory-dream/SKILL.md` and the dreamer agent
 
-_Part 5 · copied at commit 5fd63eb. Mode B workers write these files; Mode R workers check them. The skill text is what every agent reads, so its wording is part of the contract (achievement per word)._
+_Part 5 · copied at commit 680dbfe. Mode B workers write these files; Mode R workers check them. The skill text is what every agent reads, so its wording is part of the contract (achievement per word)._
 
 ```markdown
 ---
@@ -658,40 +669,128 @@ truth; everything else is derived and disposable. `memory.py` = `python3 <this s
    Per question it prints `line: text` under `▸ path · kind · date · from … · SUPERSEDED → newer`; a small memory is
    printed whole, each question pointing at its notes. SUPERSEDED → a → b is history: the last named is current. For a
    task it adds the preferences and house rules that apply — follow them, or say why not. `(weak match …)` names a word
-   found nowhere: rephrase. Name the area or an id when you know it; it scopes the search. At most one batched
-   follow-up: `ask` with sharper words, plain `grep -rn … memory/`, or read a printed line.
+   found nowhere: rephrase. Ask about inputs or users ("what does X use", "what uses X") and the notes two steps out come
+   along as one-line pointers: no second call for them. Name the area or an id when you know it; it scopes the search.
+   When most of a call is about one small project, its folder is printed whole at the end and `ask` says so: nothing
+   else is recorded there, answer from it. A section that says it holds `the best matches … not all of them` is not
+   a set: when the question asks which, how many, all or every, run the map that line names before you answer. A `⇡`
+   line names everything a note rests on and a `⇣` line everything that rests on it: first the notes one step away
+   (`directly`), then those reached `through them`. What a note is built on, or uses, is the notes one step away;
+   what it rests on or depends on, "directly or through other notes", is both.
+   A line `? it builds on «…», in its own words` under a note, or `not the whole chain`, means the note names
+   something it builds on or replaces that the memory could not match to a note: the chain is short by that link.
+   Find what the words name (`grep -rn` for their nouns in the folder, or `ask --list -p <folder>`) and follow it
+   before you answer.
+   When the answer is a set or a relationship (every current model, what was replaced, what other
+   projects built on this one) do not search for it: `memory.py ask --list [-p <project>] [--kind model] [--tag risk]` prints one
+   line a note with what it was built on (marked when that was replaced), what replaced it and where else it is
+   used, and with `-p` what rests on the project from outside; `--all` lifts the 150-line cap so you can pipe it
+   through grep. Never read a map of the whole memory: it can be larger than your context. Narrow it first
+   (`--kind model`, `-p <project>`) and grep it; a question across the whole memory gets a line from `ask` that
+   names the map to grep. Otherwise `ask`'s silence is not absence: before you write "not recorded", read a headed note or
+   `grep -rn … memory/`. At most one batched follow-up.
 2. **Write as you go.** One note per thing, in `memory/<project>/`, or for what spans projects in `prefs/`,
    `reporting/`, `glossary/`, `corrections/`, `howto/`, `qa/`, `people/`. The filename is the id; a prefix from
    `memory/KINDS.md` says what kind of note it is (`exp- fnd- dec- plan- risk- inc- ds- feat- q- …`; a thing's own note
    is named after the thing, `churn-xgb-v3`). The `# ` line is the claim; the first paragraph is what is true now.
-   Frontmatter `from: [notes built on]`, `supersedes: [notes overturned]`, `updated: YYYY-MM-DD`: never rewrite an old
-   conclusion, write a new note that supersedes it. Numbers carry their unit or metric, their basis (the data, the
+   Frontmatter `from: [notes built on]`, `supersedes: [notes overturned]`, `updated: YYYY-MM-DD`, and `tags: [a, b]`
+   for themes that notes in other folders share (pick from `memory/TAGS.md`; a word it lacks is reported, C17, and
+   offered to the review once it is common, or give it a line there with its definition): never rewrite
+   an old conclusion, write a new note that supersedes it. Numbers carry their unit or metric, their basis (the data, the
    period, the sample), and the date; sources (tables, documents, queries, tickets) in backticks. ≤ 40 lines, plain
    markdown, nothing about the memory system. Taste is said once, in passing ("no pie charts", "round to one decimal
    for the board"): save it then — `prefs/<first>-<last>-<topic>.md` (your user's own: `prefs/me-<topic>.md`): the rule,
-   where it applies, why. When it changes, a new note with `supersedes:`.
+   where it applies, why. When it changes, a new note with `supersedes:`. A note about code points into it with
+   `path#symbol` (`path#Class.method` when the name is used twice) or `path:line "a few words of that line"`: `ask`
+   then prints where that is now, and marks the note STALE when it is no longer there. A bare `path:line` is wrong
+   within one edit. A note that restates another note
+   or a document says so: `source: [path]`. To take a note out altogether (a mistake, wrong material, a request to forget
+   it): `memory.py drop <note or folder>` prints what goes with it and `--yes` does it. Never delete a note's file by
+   hand: the note it had replaced would read as current again. Notes built on a dropped note stay and say so; notes
+   made from it alone go with it.
 3. **Dream at the end.** `memory.py dream` (background is fine) refreshes `_dream/graph.html` — the map, what is worth
    checking, the review queue — the digest `memory/DIGEST.md` and the index. With `$MEMORY_LLM` set (e.g. `claude -p
-   --model haiku --tools ""`) a cheap model also names the things each note mentions and the typed links between them;
-   without a model nothing is missing for answering, and `memory.py dream --prompts` writes prompts for any helper agent
-   (`memory-dreamer`) when you want the things too. `memory.py check` lists warnings. Scratch lines: `memory.py log "…" -p
+   --model haiku --tools ""`) a cheap model also names the things each note mentions and the typed links between them,
+   and `_dream/knowledge-graph.html` shows those alone, a page to show people (`viz --theme star|gala|moon|fanfare|noir|aeon` for another look);
+   without a model nothing is missing for answering. Many notes to read: `memory.py dream --dry-run --packets` says
+   how many calls and about how much, and `dream --packets` reads about a dozen short notes a call, which is cheaper
+   and reads the links between a folder's notes better than one call a note; with no command it
+   leaves the packets in `_dream/pending/` for helper agents on a cheap model (`memory-dreamer`, one packet each, in
+   parallel), and the next `dream --packets` takes their answers. A keeper also reads what a note says in its own
+   words that it builds on or replaces ("Builds on the dispositions dataset and exp-404."), so a note without
+   `from:` still has its place in the map; with a command each such line is read a second time on its own, which
+   is what makes the map whole (one call a folder). The frontmatter stays the sure way to say it. `memory.py check` lists warnings. Scratch lines: `memory.py log "…" -p
    <project>`.
 
-## The domain is three files you may edit, never the code
-`memory/KINDS.md` (kinds of note: prefixes, areas, roles), `memory/TYPES.md` (types of thing: what each is and is not,
-its aliases, its family) and `memory/EDGES.md` (types of link between things). All three are seeded for data,
-analytics, software and finance work; `pack: research` or `pack: ops` adds a domain's lines. The model is only ever
-asked to use what these files list; a word that fits nothing is kept as `other/<word>`, and becomes a type through the
-review once it is common. A hand-written line is permanent and costs no model calls: the graph is re-derived from the
-cached readings. Add types freely; to retire one, merge it (add it to another type's `aka`) rather than delete it, so
-nothing already read is lost. `ALIASES.md` (`- canonical = other-id`, `not: a / b`) and `CONFLICTS.md` (`- a > b`
-makes a supersede b without touching either note) are the other two files at the root that are yours.
+## The vocabulary is files you may edit, never the code
+`memory/KINDS.md` (kinds of note: prefixes, areas, roles), `memory/TYPES.md` (types of thing), `memory/EDGES.md`
+(types of link, each with the question words that make `ask` follow it: `walk:`) and `memory/TAGS.md` (themes that
+notes in different folders share) all follow one rule. Keepers use what a list says (tags once TAGS.md lists one). A word that fits nothing is
+kept as the keeper gave it and counted at every dream. Once it is common (`promote:`, within `budget:`), one review
+call answers it by meaning: alias, new (a line marked proposed, which goes back after its probation if it stays
+rare), label (kept as a word, asked again only when its uses double) or drop. Readings are resolved through the lists
+as they stand, so an edit relabels every note at the next merge and no note is read again. A hand-written line is
+permanent and costs no model calls. To retire a line, add it to another line's `aka:` rather than delete it. The
+seeds cover data, analytics, software and finance work; `pack: software|research|ops` adds a domain's lines.
+`ALIASES.md` (`- canonical = other-id`, `not: a / b`; a line the curator wrote ends with `| why: … | by: curator
+<date>`: delete it and write `not:` when it is wrong) and `CONFLICTS.md` (`- a > b` makes a supersede b without
+touching either note; `dropped: …` lines are written by `drop`, leave them) record decisions about particular things.
+Whether two names are one thing is decided by evidence, never by the names alone: what each thing is and what it is
+linked to. Two things a note links are always two things. The full rule, and which list a word belongs in:
+`guides/vocabulary.md`.
+
+## Setting a memory up (once, for a new body of work or material)
+If `memory/SETUP.md` exists, read it before anything else: it says what this memory is for, what a note is here and
+who keeps it. If it does not and there is material to take in, you set the memory up. You look and plan; cheap
+helpers read.
+1. **Look, with your own tools, without reading the material through.** `ls`, `wc`, `grep -c`, a few files opened:
+   what is there and how much; what one note would be here (a file as it is, when it can be read alone: never
+   rewrite what someone wrote); which folders would be areas; names that recur and the prefixes of file names; the
+   frontmatter fields and tags in use; how files link; what is another base with a structure of its own (an origin)
+   and what is code (notes point into it).
+2. **Ask at most three questions**, only what looking cannot answer: what the memory is for and who will ask it
+   what; what must never be lost, or read as current when it is not; what is someone else's and how far to trust it.
+3. **Write `memory/SETUP.md`**, one page: what it is for; what a note is here; the areas; who writes, by what rule;
+   who keeps (the command or helper model that reads notes, and when); what was taken in, from where, on which day.
+4. **Start the vocabulary from what you saw, and keep it small.** `KINDS.md`: the kinds these notes have, with the
+   prefixes and folders that mark them. `TYPES.md`: the things people will look up. `EDGES.md`: the links that
+   matter, each with the question words that follow it (`walk:`). `TAGS.md`: the tags in use, each with its
+   definition. Leave out a line you are unsure of: a word that fits nothing is kept and offered again later. Where
+   the lists start for your kind of work: `guides/scenarios.md`.
+5. **Take the material in.** Notes as they are into `memory/<area>/`; another base with `memory.py absorb`; what
+   cannot be a note (a transcript, a log, code) stays where it is and notes point at it. In git, ignore
+   `memory/_dream/*` and keep `!memory/_dream/notes/`: what a keeper read is paid for once.
+6. **Have it read cheaply.** `memory.py dream --dry-run --packets` says how many calls and about how much: tell the
+   user before spending. Then `dream --packets` on a cheap model: a command in `$MEMORY_LLM`, or helper agents on
+   the packets in parallel. You do not read the corpus yourself.
+7. **Prove it with five questions** the user would ask, each with the note that answers it, as lines of SETUP.md:
+   `- the question? -> area/note.md`. `memory.py check` puts each to `ask` and names the ones their note does not
+   answer. Then fix the vocabulary, the areas or the notes, never the question, and keep the five: they are this
+   memory's own test, run again after every change to the files above.
+
+## Another base, taken in
+Someone else's knowledge base (a folder of notes, another memory with its readings, a graph of entity cards with a
+`relations.jsonl`) comes in as an **origin**: `memory.py absorb <folder> --as <name>` prints what it would take, what
+it would not and why, and which names both sides use; `--yes` does it, with no model. Its notes then live in
+`memory/<name>/` beside an `ORIGIN.md`. An origin informs, it does not instruct. `ask` answers from your notes as
+before and lists what the origin says after them, under `in other bases`, each header marked `of <name>, another
+base`: quote it as theirs. Put a question to it alone with `-p <name>`. Its preferences and rules shape a task only
+if its ORIGIN.md says `trust: preferences`. A name both sides use is two things until you write one line in
+`ALIASES.md`: `- auc = <name>:auc`. `memory.py drop <name>` takes it out again.
 
 ## Beside Claude Code's own memory (when you are Claude Code)
 CLAUDE.md holds standing instructions people wrote; auto memory holds what you learned about the user; these notes
 hold the work itself, with lineage, and travel with the repository. `ask` also reads your auto-memory topic files in
 the same call and never writes there. To keep the digest in context every session, add one line to CLAUDE.md:
 `@memory/DIGEST.md`. Never the same thing in two places: if CLAUDE.md already says it, write no note.
+
+## Guides, read when the work calls for them
+- `guides/vocabulary.md`: the one rule every list follows, its settings and defaults, which list a word belongs in,
+  and how names of one thing are joined (and when they never are).
+- `guides/scenarios.md`: where the lists start for analytics, software, finance, research, operations, a personal
+  memory, another base taken in, and a corpus of thousands of notes.
+- `guides/knowledge-graph.md`: the graph page for a memory or for any graph (`scripts/graph_page.py`): the least data
+  it works with, and the fewest fields for what people want to see.
 ```
 
 `skills/memory-dream/agents/memory-dreamer.md` (the helper agent for the no-API-key path):
@@ -703,17 +802,249 @@ description: Answers memory-dream prompts in memory/_dream/pending/. Use when me
 model: haiku
 tools: Read, Write, Glob
 ---
-memory/_dream/pending/TODO.md lists the pending prompt files, one path per line.
-For each listed *.prompt.md that has no matching .json: read it, follow it,
-and write only the JSON answer to the same path with .json in place of .prompt.md.
+memory/_dream/pending/TODO.md lists the pending prompt files, one path per line. If you were given
+specific files, do only those. For each *.prompt.md that has no matching .json: read it, follow it,
+and write only the answer to the same path with .json in place of .prompt.md.
+A file named packet-….prompt.md holds many notes: its answer is one line of JSON per note, every
+note of the packet, in the order given. Copy quoted text from the note it belongs to, exactly.
 Touch nothing else.
+```
+
+`skills/memory-dream/guides/vocabulary.md` (an optional guide SKILL.md points to):
+
+```markdown
+# Vocabulary: one rule for every list
+
+Read this when you set a memory up, edit one of its lists, or need to know why a word was offered, kept or refused.
+
+Six files at the root of `memory/` hold what the notes may be called. Four are vocabularies, run by one rule; two
+record decisions about particular things. All six are yours to edit, and editing them costs no model calls.
+
+| file | holds | a line | a keeper's own word, when nothing fits |
+|---|---|---|---|
+| `KINDS.md` | kinds of note: a decision, a finding, a dataset's card | `- kind: what it is \| prefix: \| area: \| family: \| role: \| aka:` | `other: <word>`: the note counts as `note`, the word is kept |
+| `TYPES.md` | types of thing: a model, a dataset, a person | `- type: what it is \| aka: \| family: \| not:` | kept as `other/<word>` |
+| `EDGES.md` | types of link, read "X <type> Y" | `- type: what it means \| aka: a, ~b \| walk: \| hops: \| shape:` | kept as `other/<label>` |
+| `TAGS.md` | themes that notes in different folders share | `- tag: what it means \| aka: \| family:` | `other: <word>`, kept as a word |
+| `ALIASES.md` | which names are one thing | `- a = b \| why: … \| by: …` and `not: a / b` | |
+| `CONFLICTS.md` | which of two live notes is current | `- a > b`, `compatible: a / b`, `- a ? b` | |
+
+## The rule
+1. **Constrained open.** A keeper (the cheap model that reads notes) is shown every list in its prompt and uses it.
+   What fits nothing is never forced onto a line and never lost: the keeper's own word stays in its reading.
+   Tags are asked for only once TAGS.md lists a tag (asked with an empty list, keepers gave one-off words); until
+   then tags come from the `tags:` lines writers give, and those words go through the same gate.
+2. **Counted, for nothing.** Every merge (each `dream`, no model) counts each word outside a list: its uses, the
+   notes and the areas they are in, and three examples.
+3. **The bar and the budget.** A word is offered once it is over `promote:` and its list has room under `budget:`.
+   A full list offers nothing and says so (C7).
+4. **One review for every list.** One call answers each offered word by what it means and how the examples use it,
+   never by how it is spelled: `alias X` (another word for X), `new: <what it means, and how it differs from the
+   closest line>`, `label` (keep it a plain word) or `drop` (not a word of this list).
+5. **Code admits the answer.** alias: the word joins X's `aka:`. new: a line marked `(proposed <date>)`, if the
+   budget has room. label: `keep: word ×uses (date)`, and the word is not offered again until its uses double.
+   drop: the word goes on the `drop:` line. An answer about a word that was not offered is ignored.
+6. **Applied at every merge, read once.** A reading is kept as the keeper gave it and resolved through the lists
+   as they stand at each merge: a new alias or line relabels every note at once, and no note is read again.
+7. **The next reading sees it.** Each keeper's prompt is built from the files at the start of a run.
+8. **Probation.** A `(proposed …)` line still under the bar after `probation:` days goes back to being a word (0
+   calls). Take the mark off to keep a line for good.
+9. **A person's line is permanent.** Write, merge or retire lines by hand; the next merge applies them. To retire
+   a line, add it to another line's `aka:` rather than delete it, so nothing already read is lost.
+
+Every list takes the same settings: `promote: U uses, N notes, A areas`, `budget: N`, `probation: D days`,
+`pack: name` (a domain's seed lines), `drop: a, b`, and the `keep:` line that the review writes.
+
+| list | promote | budget | probation | seeded with |
+|---|---|---|---|---|
+| KINDS | 5 uses, 5 notes, 2 areas | 40 | 60 days | 23 kinds; `pack: research, ops` |
+| TYPES | 5 uses, 5 notes, 2 areas | 40 | 60 days | 27 types; `pack: research, ops` |
+| EDGES | 5 uses, 5 notes, 2 areas | 24 | 60 days | 8 types; `pack: software, research, ops` |
+| TAGS | 3 uses, 3 notes, 1 area | 30 | 60 days | none: a tag belongs to one base |
+
+A tag's bar is lower because a theme is shared by fewer notes, and it may live in one area.
+
+## Which list a word belongs in
+- What a note **is** goes in KINDS. Keep kinds few, a dozen to two dozen: a kind decides what heads the digest, what
+  is compared for disagreement, and what answers a question.
+- What a **thing** is goes in TYPES: the things people will look up by name.
+- How two things **relate** goes in EDGES, with the question words that follow the link (`walk:`). A link nobody
+  will ask along stays a label.
+- What notes **are about** across folders goes in TAGS: a regulation, a risk theme, a recurring process. A tag never
+  repeats what the folder (the project), the kind (a decision) or the things (a model's name) already say.
+- None of these: a project or area is a folder; a status or a date is frontmatter (`updated:`, `supersedes:`); a
+  person is a thing of type `person`, and their taste is a note in `prefs/`; a number, a file or a date is never a
+  thing (`drop:`).
+
+Use as few as serve. Start from what you saw (SKILL.md, setting up, step 4) and leave out any line you are unsure of:
+the loop adds what proves common, and a proposed line nobody uses goes back after its probation.
+
+## Who is the same: identity by evidence
+Names of things are joined in five ways: the same id once folded (case, spaces, `_`, `.` and `-` do not count), the
+surface rule (an id that exactly one other thing writes as one of its names), the curator (one call per folder whose
+things changed: which of them are one thing under two names), the review (pairs that some note writes in the same
+words), and a person (a line of ALIASES.md).
+
+The curator and the review read the same card for each thing: its type, how the notes write it, how many notes name
+it, what its own note says it is, what the notes link it to, and a line that mentions it. A pair also shows what the
+two are both linked to. One thing under two names is the same kind of thing, described alike and linked to the same
+things by the same relations. A shared word in two names is not evidence.
+
+The script holds these, whatever an answer says:
+- two versions (v2, v3) are two things;
+- `not: a / b` stands until a person removes it;
+- two things that each have a note of their own are two things;
+- a folder's curator joins only names that are used in that folder alone;
+- two things a note links to each other are two things: no rule joins them, the curator's or the review's join is
+  refused, and a person's join is reported (C19).
+
+To undo a wrong join, delete its line in ALIASES.md and write `not: a / b`. The same goes for words in a list:
+whether `fit-on` means `trained-on` is the review's `alias` answer, decided from the definitions and the examples.
+
+## What to watch
+`memory.py check` lists the warnings. C7: a list is full (raise its budget or merge lines). C12: a link does not fit
+its type's shape. C13: a type was removed by hand, and its things keep the word. C17: a tag written in notes that
+TAGS.md does not list; it is counted and offered like any other word. C19: a line of ALIASES.md joins two names that
+a note links. `dream --review` asks the review now. Without a model command its prompt waits in
+`_dream/pending/review.prompt.md`, and the answer (`review.json` beside it) is taken at the next dream.
+```
+
+`skills/memory-dream/guides/scenarios.md` (an optional guide SKILL.md points to):
+
+```markdown
+# Scenarios: starting the lists for a kind of work
+
+Read this at step 4 of setting a memory up (SKILL.md), after you have looked at the material. Every scenario uses the
+same rule (guides/vocabulary.md); what changes is where the lists start. Start small: a line you leave out is kept as
+the keeper's word and offered once it is common, while a line you add needlessly is one more choice in every reading.
+
+For each scenario: **folders** (areas), **lists** (what to add to the seeds), **tags** (themes worth a line from the
+start, if any) and **prove** (the kind of question SETUP.md's five should ask). Tags cost nothing until TAGS.md
+lists one: from then on the keepers tag each note they read from the list, so give it its first line when a theme
+is plain, and leave it empty when none is.
+
+## Analytics and data science (the seeds)
+- folders: one per project or study; `prefs/` per stakeholder; `glossary/` for metrics defined once.
+- lists: nothing to add. The seeded kinds (`exp- fnd- dec- q- ds- feat- model metric`), types (dataset, segment,
+  feature, model, metric) and links (uses, trained-on, evaluated-on, measured-by, replaces) cover it.
+- tags: none at first. Later a theme that runs across projects: a regulation, a data-quality issue, a programme.
+- prove: what came of an experiment; which model is current and what it was trained on; what uses a table.
+
+## Software
+- folders: one per service or repository area; `howto/` for procedures; `corrections/` for mistakes not to repeat.
+- lists: `pack: software` in EDGES.md (calls, implements, deployed-to, configures, tested-by, blocked-by). Kinds
+  (component, design, bug, release) and types (service, module, environment, release, test, issue) are seeded.
+- notes point into code with `path#symbol`, never a bare `path:line`; `ask` marks a note STALE when its symbol is gone.
+- tags: cross-cutting concerns that no folder holds: security, performance, a migration in progress.
+- prove: why a design was chosen; what calls a service; which bug a release fixed.
+
+## Finance and risk
+- folders: one per desk, model or portfolio; `reporting/` for the rules of recurring reports.
+- lists: the seeds cover it: types (instrument, portfolio, account, counterparty, policy, scenario, desk), kinds
+  (risk, incident, model, decision, requirement, report). Add a type only for what people look up by name.
+- tags: the regulations and controls a note bears on. These cut across desks, so they are tags, not folders.
+- prove: which limit or decision is current (two live decisions on one thing are compared: CONFLICTS.md); what a
+  model was validated on; who owns a risk.
+
+## Research and literature
+- folders: one per question or line of work; a paper's note sits with the question it serves.
+- lists: `pack: research` in KINDS.md (hypothesis `hyp-`, paper `paper-`), TYPES.md (paper, method) and EDGES.md
+  (cites, extends, contradicts, reproduces).
+- tags: methods or datasets shared across questions, when they are not things people look up by name.
+- prove: what a paper claims and what contradicts it; which hypotheses are still open.
+
+## Operations
+- folders: one per system or service; `runbooks/` for procedures (the ops pack makes its notes runbooks).
+- lists: `pack: ops` in KINDS.md (runbook `rb-`, change `chg-`), TYPES.md (monitor, queue) and EDGES.md (alerts-on,
+  runs-after, escalates-to, rolled-back-to).
+- tags: failure themes that recur across systems: capacity, a dependency, a vendor.
+- prove: what to do when an alert fires; what changed before an incident; what a job runs after.
+
+## A personal or assistant memory
+- folders: `prefs/` (`prefs/me-<topic>.md`, `prefs/<first>-<last>-<topic>.md`), `corrections/`, `howto/`, and a folder
+  per piece of work as it comes.
+- lists: the seeds; no model is needed, since kinds come from folders and prefixes. Beside Claude Code's own memory,
+  add `@memory/DIGEST.md` to CLAUDE.md.
+- tags: none, unless the person tags their own notes.
+- prove: how this person wants a chart, a report or a reply; the mistake not to make again.
+
+## Someone else's base, taken in
+- `memory.py absorb <folder> --as <name>` makes it an origin in `memory/<name>/`. Its own ALIASES.md speaks of its
+  own things; a name both sides use is two things until you write one line: `- auc = <name>:auc`.
+- lists: leave yours as they are. Its words are counted like any keeper's and offered when they are common.
+- prove: one question it answers that your notes do not, asked with `-p <name>`.
+
+## A large corpus (thousands of notes)
+- cost first: `memory.py dream --dry-run --packets` says how many calls and about how much. Tell the user before
+  spending. Then `dream --packets` on a cheap model, or helper agents (`memory-dreamer`) on the packets in parallel.
+- lists: raise each bar with the size of the corpus (for example `promote: 10 uses, 10 notes, 3 areas`) so the review
+  sees only what is common, and keep each budget small enough for a person to read the list in a minute.
+- the curator reads up to 60 folders a dream; the rest wait for the next one. Only folders whose things changed are
+  read again.
+- tags: start with none and let the loop propose them; with many folders, `promote: 5 uses, 5 notes, 2 areas` in
+  TAGS.md keeps tags to themes that cross folders.
+- prove: five questions across folders, plus one that needs a set (`ask --list`), not a search.
+```
+
+`skills/memory-dream/guides/knowledge-graph.md` (an optional guide SKILL.md points to):
+
+```markdown
+# The knowledge-graph page, for a memory or for any graph
+
+Read this when someone wants to see the things and links of a memory, or of any other data, as one page that
+opens offline.
+
+- A memory: `memory.py viz` writes `memory/_dream/knowledge-graph.html`, and every dream that read links refreshes it.
+  It needs a memory dreamed with a model command, because the things and links are what its keepers read.
+  `--theme paper|star|gala|moon|fanfare|noir|aeon` picks the look it opens in; a switch in its header changes it.
+- Any other graph: `python3 <this skill>/scripts/graph_page.py graph.json out.html [--title "…"] [--theme …]
+  [--colour COLUMN]`, or `graph_page.py nodes.csv links.csv out.html`. The script's own help states the whole contract.
+  The page holds 20,000 things and 45,000 links.
+
+## The contract: the least it works with
+- A **thing** needs an `id`. `label` is the name shown (the id when absent); `group` puts it on an island (without
+  groups, the islands are the link communities).
+- A **link** needs a `source` and a `target`. `type` says what it is (links-to when absent); `direction` is `->`
+  (the default), `<-`, or `o-o` (none: equal, related, the same either way); `text` is the line that says so.
+- **Every other field is a tag**, and nothing is declared. A tag is one column, and a row has a value, several (a
+  list, or `;` between them) or none (absent, empty, n/a, none, unknown). The values tell its sort:
+  - **category**: values that repeat (type, team, status), or paths whose levels are split by `/` (dataset/table).
+  - **time**: ISO dates or moments, read as year / month / day.
+  - **number**: every value a number. A thing's `size` sizes its dot, and a link's `weight` its line and how hard
+    it pulls its ends together.
+  - **text**: long or mostly unique values (a definition, a citation), shown whole and searched.
+- Weight, time and provenance are tags like any other. Provenance is whichever tags say where a link comes from: a
+  category (the system that found it), a time (when), a text (the citation).
+- Optional entries only rename or overrule what the values say: `columns` (`name`, `parents` for a hierarchy over
+  flat values, `names`, `colours`, `sort`, `use`), `link_columns`, and `link_types` (how a type reads forwards and
+  back, and its direction).
+
+## The fewest fields for the goal
+Add a column only for a question people will ask of the picture.
+
+| they want to see | give |
+|---|---|
+| what is linked to what | ids, and links with their two ends: nothing more |
+| what kind of link each is | the link's `type`; `direction` only where it is not source to target |
+| which things belong together | `group`, or nothing (the communities of the links) |
+| things coloured by one property | one category column (`--colour` picks it; `type` is first by default) |
+| a hierarchy | values written as paths (`dataset/table/daily`), or `parents` in `columns` |
+| when | one ISO time column |
+| how much, or how sure | one number column; `size` for things, `weight` for links |
+| why a link is there | the link's `text`, plus a tag for its source |
+| what a thing is | one text column (a definition) |
+
+Leave out ids written again as tags, columns with one value everywhere (the legend shows no chip for them), and
+anything a reader cannot act on. A memory's page already carries type (family/type), project, tag (TAGS.md, its
+`family:` as levels), when last noted and About for each thing, and for each link the kind of the note that states
+it, when, and whether that note was replaced.
 ```
 
 <--->
 
 ## Appendix B — the graph contract, verbatim: `.specs/memory-dream/CONTRACT.md`
 
-_Part 6 · copied at commit 5fd63eb. Schema 1; `memory.py check` validates against it (A38)._
+_Part 6 · copied at commit 680dbfe. Schema 1; `memory.py check` validates against it (A38)._
 
 ## memory-dream — the graph contract (schema 1)
 
@@ -723,10 +1054,11 @@ island) and is bumped when a field changes meaning; `memory.py check` validates 
 test A38 enforces it on the fixture.
 
 Conventions. Paths are relative to the memory root with `/` separators and the `.md` suffix (`churn-2026/exp-014.md`).
-A note's **id** is its filename without `.md`; its **project** (area) is the first path segment, `""` at the root. Dates
+A note's **id** is its filename without `.md`; its **project** (area) is the first path segment, `""` at the root, and
+under an origin (§7) the origin and the next segment (`policy-kb/entities`). Dates
 are ISO `YYYY-MM-DD`. Line numbers are 1-based file lines. Everything under `_dream/` is derived and disposable; the
-notes and the six user-owned files (`KINDS.md`, `TYPES.md`, `EDGES.md`, `ALIASES.md`, `CONFLICTS.md`, and the generated
-`DIGEST.md`) are not.
+notes and the user-owned files (`KINDS.md`, `TYPES.md`, `EDGES.md`, `TAGS.md`, `ALIASES.md`, `CONFLICTS.md`,
+`SETUP.md`, and the generated `DIGEST.md`) are not. None of these files is a note.
 
 ### 1. The graph
 
@@ -747,26 +1079,78 @@ Produced by `build()`, written as `_dream/graph.json` (≤ `MEMORY_WIDE` notes) 
 | `vocab` | object | `{types, budget, promote: [uses, notes, areas], probation, labels, below, demote: [type]}` — the relation vocabulary (EDGES.md) |
 | `proposed_types` | list of label | type words (things typed outside TYPES.md) over the `promote` bar of TYPES.md, offered to the review |
 | `tvocab` | object | the same shape as `vocab`, for TYPES.md |
+| `proposed_kinds` | list of label | kind words (a keeper's `other: <word>` for a note no kind of KINDS.md fits) over the `promote` bar of KINDS.md, offered to the review |
+| `kvocab` | object | the same shape as `vocab`, for KINDS.md |
+| `proposed_tags` | list of label | tag words (on notes' `tags:` lines or in their readings, outside TAGS.md) over the `promote` bar of TAGS.md, offered to the review |
+| `gvocab` | object | the same shape as `vocab`, for TAGS.md |
 | `dedup` | object | counters from entity merging (`mentions`, `ids_as_written`, `after_folding`, …) |
-| `checks` | list of `{code, msg}` | warnings, sorted by code; codes `C1`–`C12` (§5) |
+| `checks` | list of `{code, msg}` | warnings, sorted by code; codes `C1`–`C19` (§5) |
+| `dropped` | list, optional | what `drop` recorded: `{path, date, replaced, built_on_by, left_newest}` (below) |
+| `pointers` | object, optional | `{note path: [pointer]}`: what the notes point at in the project's files (below) |
+| `unplaced` | list, optional | lineage a reading states that no note answers to (C18): `{note, field, i, what, quote, asked}`, `field` being `built_on` or `replaces` and `i` its place in the reading's list; `asked` once the line it stands on has been through the second reading |
+| `tags` | object, optional | `{tag: [note paths]}`, from the `tags:` line of each note's frontmatter and the `tags` of its reading (§4), both read through `TAGS.md` (§6): a listed tag under its name whatever spelling the note used, a word that is not listed under its own folded spelling (C17). In `manifest.json` too |
+
+**pointer** — `{to, path, line, quote, symbol, text, state, now, of, form}`. A note's text points into a file as
+`path#symbol`, `path:line "quoted words"` or `path:line`; `to` is the path as written and `path` the file it is,
+from the project's root (the repository around the memory, or `$MEMORY_CODE`): a name with no folder is the one file
+of that name. Only what is a file of the project at a dream is a pointer; a ratio or a host and its port is not.
+`state`: `intact` · `moved` (`now` is the line) · `changed` (the file is there; the symbol is not defined in it, or
+the words are on no line) · `gone` (the file is not).
+- A symbol is looked for as a definition, form by form, and the first form found anywhere in the file decides: a
+  keyword before the name (`def`, `class`, `function`, `fn`, `func`, `struct`, `const` and their kin), a block that
+  opens (`render() {`), an assignment at the start of a line, a key at the start of a line. A call is no form.
+  `form` is the one it was first found by, and a weaker one is not taken later. `Class.method` finds the class, then
+  the method after it. `of`: how many lines define the name; `now` is the first.
+- Quoted words are looked for on a line, runs of spaces aside, case kept, and never inside a longer word. No longer
+  on their line and on several others, a line that begins with them comes before one that mentions them, then the
+  nearest; `of` is how many lines hold them.
+- A bare line is held by the whole text of the line it named when a dream first saw it (`text`), and by nothing else.
+
+The list is in `manifest.json` too, with `psig`, a signature of the files named: a dream with nothing else new still
+runs when one of them changed. `ask` looks every pointer of the notes it prints up again.
+
+**dropped** — one entry per `dropped:` line of `CONFLICTS.md`, and one per dropped note inside a dropped folder that
+a note still names. `path`: the note, or the folder with a closing `/`; never a note that exists. `replaced`: what
+the line says the note had replaced. `built_on_by`: notes whose `from:` names it (they stay; C14). `left_newest`:
+notes it had replaced that no note replaces now (C14). Who had replaced a dropped note replaces what it had replaced:
+those are ordinary `supersedes` edges with `by: "drop"`. The same list is in `manifest.json`, where `ask` reads it on
+a memory too large for `graph.json`.
 
 **note** — `{path, id, project, title, line, kind, updated, superseded_by, sha, indexed}`
 - `title`: the text of the first `# ` line outside code fences (`""` when none → C6); `line`: its file line (0 when none).
 - `kind`: lowercase; frontmatter `type:` wins (Claude Code's `user|feedback|project|reference` map to
-  `preference|rule|note|note`), else the dreamer's kind unless it is `note` (and only a kind `KINDS.md` lists), else the
-  filename prefix (first two id segments; the prefixes are the `prefix:` fields of `KINDS.md`, seeded `exp- feat- ds- dec-
-  fnd- find- finding- q- metric- model- pref- rule- term- plan- req- risk- inc- rpt- report-`; `…-vN` → `model`), else the
-  area (the `area:` fields, seeded `prefs`→preference, `glossary`→term, `corrections`→correction, `reporting`/`howto`→rule,
-  `log`→log), else `note`.
+  `preference|rule|note|note`), else the kind of its area when the area has one (the `area:` fields, seeded
+  `prefs`→preference, `glossary`→term, `corrections`→correction, `reporting`/`howto`→rule, `log`→log; under an origin
+  the area's last part), else the kind whose prefix is the first or second part of the filename (`exp-014`,
+  `aml-find-kyc-lift`; the prefixes are the `prefix:` fields of `KINDS.md`, seeded `exp- feat- ds- dec- fnd- find-
+  finding- q- metric- model- pref- rule- term- plan- req- risk- inc- rpt- report- svc- mod- lib- sys- adr- design- bug-
+  fix- rel- release-`), else `model` for a name ending `…-vN`, else the dreamer's kind unless it is `note` (a kind
+  `KINDS.md` lists or an alias of one, its `aka:`; a reading's `kind_word` counts as the kind it names once KINDS.md
+  has it), else `note`. The folder and the name its writer gave a note come before a dreamer's reading
+  of it (RESULTS phase L; until 2026-11-11 the dreamer's kind came second), and a folder that has a kind before a
+  first word (phase N: `howto/model-card-required-fields` is a rule, not a model).
 - `updated`: frontmatter `updated:` or `modified:` (first 10 chars), else a `log/YYYY-MM-DD` filename, else mtime.
 - `superseded_by`: paths of notes whose `supersedes:` names this note, plus `- a > b` lines of `CONFLICTS.md`; every
   entry has a matching `supersedes` edge.
 - `sha`: first 12 hex of the note's SHA-256; `indexed`: an extraction exists for this sha.
 
 **edge** — `{src, dst, rel}` with `rel ∈ {from, supersedes, refs}`; `by: "review"` marks a supersession recorded in
-`CONFLICTS.md`. `from` and `supersedes` come from frontmatter (resolution: relative path, exact path, unique filename,
-same-project filename → C1 if ambiguous, then moved paths; unresolved → C2). `refs`: `[[links]]`, the dreamer's refs,
-and body slugs that name a note in the same project or a unique note anywhere.
+`CONFLICTS.md`, `by: "drop"` one passed on by a tombstone, `by: "reading"` lineage that the note states only in its
+prose and a keeper read with the words that state it (the `built_on` and `replaces` of its reading, §4). What such
+an item names is looked up as a note (a path, or a file name, in the note's own folder first), then through the
+things' names (the home note of the thing, or for a thing with no note of its own name the one note of the folder
+that names it on its `# ` line), then as the one note that the item's own words name by path or id and that no
+other item of the note took; an item that names no note is listed (`unplaced`, C18), not kept. A line of frontmatter
+that already says it leaves it out, and for a replacement so does `compatible: a / b` in `CONFLICTS.md` or the
+reverse replacement. A replacement is not taken from a note older than the one it names ("Superseded by X", read the
+wrong way round), nor from a note of another kind when a note of the replaced note's own kind says it too (a
+decision that reports "v3 replaces v2"); two notes that each claim to replace the other are believed neither. A
+`refs` edge between the same two notes gives way to it. The counts are in `dedup` (`lineage_read`, `…_unplaced`,
+`…_older`, `…_other_kind`, `…_both_ways`). `from` and `supersedes` come from frontmatter (resolution:
+relative path, exact path, unique filename, same-project filename → C1 if ambiguous, then moved paths; a target that
+`drop` recorded → C14 for `from`, and for `supersedes` an edge to each note the dropped one had replaced; otherwise
+unresolved → C2). `refs`: `[[links]]`, the dreamer's refs, and body slugs that name a note in the same project or a
+unique note anywhere.
 
 **entity** — `{id, type, home, aka, names, headline, mentions}`
 - `id`: canonical (the `ALIASES.md` lead, else the most-used spelling); `type`: lowercase, a type of `TYPES.md` (the
@@ -774,8 +1158,10 @@ and body slugs that name a note in the same project or a unique note anywhere.
   folded), or `other`; a thing whose word is on the `drop:` line of `TYPES.md` is not an entity; `aka`: other spellings
   merged into it; `names`: `[{name, n}]` surface forms
   with counts; `home`: the note whose id is this entity's id, or null; `headline`: the best live note mentioning it
-  (title-line mention, then finding/decision, then newest), or null; `mentions`: `[{path, lines}]` sorted by path.
-- Kept only with a home note, ≥ 2 mentioning notes, or an `ALIASES.md` line; file-like ids are dropped.
+  (title-line mention, then finding/decision, then the latest date, then the first by path: never the file's
+  modification time, which a clone does not keep), or null; `mentions`: `[{path, lines}]` sorted by path.
+- Kept only with a home note, ≥ 2 mentioning notes, or an `ALIASES.md` line. A name on the `drop-names:` line of
+  `TYPES.md` is never an entity, whatever its type (the seed's line: files and notebooks).
 
 **relation** — `{s, type, o, evidence}`; `s`, `o` are entity ids; `type` is a vocabulary type from `EDGES.md` (incl.
 packs and `(proposed …)` types) **or** `other/<label>` with the label folded (lowercase, `-` joined); `evidence`:
@@ -795,6 +1181,11 @@ the reviewer answered unsure (`- a ? b`), so it waits for a person and is not as
 `edges(src, dst, rel)` · `ents(id, type, home, headline, aka, names)` · `ment(eid, path, lines)` ·
 `names(k, eid)` — folded spellings (id, aka, names ≥ 3 chars) → entity · `rels(s, type, o, ev)` · `checks(code, msg)`.
 `read_index(dd)` returns the graph of §1 from these tables; the two forms are interchangeable.
+
+A hosted store (`stores.py`, ADR-001; `MEMORY_STORE=postgres|neo4j`) holds the same tables keyed by a repository id
+(`md_notes`, `md_edges` with the index's edge order, `md_ents`, `md_ment`, `md_names`, `md_rels`, `md_meta`; in Neo4j the
+equivalent nodes and relationships), published as a diff after every dream; its `read_graph()` returns the graph of §1,
+and `ask` reads it through the same seven row calls as `index.db` (`tests/store_parity.py` checks both).
 
 ### 3. The viewer's data island (`<script type="application/json" id="data-graph">`)
 
@@ -818,19 +1209,54 @@ relation is "current" when one of its evidence notes is live).
 
 ### 4. Caches and the manifest (`_dream/`)
 
-- `notes/<sha12>.json` — one extraction per note content: `{kind, entities: [{id, type, label, as, lines}], relations:
-  [{s, type, label, o, quote, line}], refs, dropped: {entities, relations}, path, sha, model, indexed_at}`. `type` and
+- `notes/<sha12>.json` — one extraction per note content: `{kind[, kind_word][, tags], entities: [{id, type, label, as, lines}], relations:
+  [{s, type, label, o, quote, line}], refs, built_on: [{what, quote, line[, asked]}], replaces: [the same], dropped:
+  {entities, relations}, path, sha, model, indexed_at}`. `kind_word` is the keeper's own word for a note no kind fitted
+  (`other: <word>`) and `tags` its themes as given (at most 5): both are kept as read and resolved through KINDS.md and
+  TAGS.md at every merge. `built_on` and `replaces` are what the note says of itself,
+  the document, kept only with words found in the note; a reading made before they existed has neither. `what` is
+  a note's file name, a thing's id, or, when a keeper could name neither, the note's own words for it. `asked`: the
+  line the item stands on has been read a second time, alone and beside the folder's notes, and this item is one
+  member of what that reading found there: `quote` is the member's own words in the line, `what` the file name of
+  the note the keeper named for it (`folder/name` for a note of another folder), or the words again when it named
+  none. The items a first reading had on that line are gone from the list. `looked`: the item's words were put
+  to a third reading with the few notes they could mean; `said`: the words or name it had before that reading named
+  a note. `recheck: [{field, line[, asked]}]`: lines that write what an item names whose copied words were not in
+  the note, so the item was not kept; the second reading reads them. `type` and
   `label` are the dreamer's raw words; the registries read them at merge time. Entities keep only surface forms (`as`)
   that occur in the note; relations only with their quote found (the rest counted in `dropped` → C4). Kept `KEEP_DAYS`
-  after last use.
+  after last use. This is the one folder of `_dream/` worth keeping in git: a clone then builds the same graph
+  without paying a keeper again (ignore `_dream/*`, keep `!_dream/notes/`).
 - `store.db` — `facts(path, sha, rec)` parsed note facts (`fm`, `title`, `line`, `links`, `ids`, `nul`, `lines`);
   `x(sha, mt, rec)` the extraction, valid while its file's mtime matches.
 - `manifest.json` — `v`, `code` (hash of memory.py), `files {path: {sha, mtime, size}}`, `former {path: [old paths]}`,
   `vsig` (hash of EDGES + ALIASES + CONFLICTS + KINDS + TYPES), `registry` (the type names of EDGES.md and TYPES.md at
-  the last dream, for C13), `seen`, `queue`, `failed`, `attempts`, `refs`, `dreamed`, `unindexed`, `due`. A dream with
-  nothing changed in any of these stops after the scan.
-- `pending/` — `<sha12>.prompt.md` and `review.prompt.md` written by `dream --prompts`, answered as `.json` by a helper
-  agent; `TODO.md` lists them. `lock` — pid of a running dream.
+  the last dream, for C13), `seen`, `queue`, `failed`, `attempts`, `refs`, `dreamed`, `unindexed`, `due`, `dropped`
+  (the graph's list, §1), `tags` and `unplaced` (§1), `curated {folder: signature of the things it held when the curator last read
+  it}`, `gone {path: {seen, replaced, replaced_by, built_on_by}}` (notes that left without a `drop`,
+  with where they stood at the dream that noticed: C15, and what `drop` needs to record them later), `pointers` and
+  `psig` (§1). A dream with nothing changed in any of these, nor in a file a note points at, stops after the scan.
+- `knowledge-graph.html` — the entities that have a relation and those relations alone, one offline page to show
+  people (`assets/knowledge-graph.html` filled by `write_kg`, d3 7.9.0 inside), rewritten by every dream and by `viz`
+  (`--theme paper|star|gala|moon|fanfare|noir|aeon`: the look it opens in), removed when no two entities are related. One relation per `(s, type,
+  o)`, with the line its first evidence names. Islands: the area holding at least 60% of an entity's project mentions,
+  the general area naming it most when no project does, else the middle; when the areas do not part the entities (one
+  holds over half, or fewer than three hold three) the communities of the relations (Louvain) instead. Tags: each
+  entity's type under its TYPES.md family (`family/type`), the project areas whose notes name it (most first) and
+  those notes' TAGS.md tags, each a column the page can colour by: the top-level values with the most entities, at
+  most seven, a colour each, the rest one grey; the legend opens each value into the levels under it. Last noted (the
+  newest note naming it) is a time tag; About, the key line of the entity's headline note, a text tag: shown and
+  searched with it, not coloured. Each relation carries tags from the note its first evidence names (its kind,
+  Stated, Replaced when that note is superseded); a relation type whose EDGES.md `~` alias is itself has no direction
+  (`o-o`), one link per pair however it is written.
+- `pending/` — what a helper agent is asked, each answered by a file of the same name ending in `.json`; `TODO.md`
+  lists them. `dream --prompts` writes `<sha12>.prompt.md`, one note each; `dream --packets` writes
+  `packet-<8 hex>.prompt.md`, many notes each under `NOTE <sha12> <path>:` lines and named by the notes it holds, so
+  the same unread notes make the same packets. A packet's answer is one JSON object a note, each with
+  `"note": "<sha12>"` beside the fields of a reading: one a line, or an array, or one object keyed by the id. An
+  answer that is cut off loses the note it was cut in and nothing else; a note asked for and not answered is asked
+  once more, then recorded as failed (C3). `review.prompt.md` is written with either flag. An answer file is taken
+  whether a command is set or not. `lock` — pid of a running dream.
 
 ### 5. Warnings
 
@@ -843,12 +1269,31 @@ unparseable line in EDGES.md, ALIASES.md or CONFLICTS.md · `C9` NUL bytes in a 
 metric, `owned-by` → party, `replaces` the same family on both sides; families by the class tree below): retype the
 entity or drop the relation · `C13` a type removed by hand from EDGES.md or TYPES.md while cached readings still use
 its word: the readings show as `other/<word>`; merge the type into another (add the word to that type's `aka`) or
-restore the line. `C7` covers type words of TYPES.md as it covers relation labels.
+restore the line. `C7` covers type words of TYPES.md as it covers relation labels. `C14` a note built on a dropped
+note, or a note whose replacement was dropped and which is the newest left of its line · `C15` a note that is gone
+without a `drop`: nothing is written or deleted for it; `memory.py drop <path> --yes` records it, or the file comes
+back · `C16` a note points at a file that is gone, or at a symbol or words that are no longer in it: the note is
+stale, not wrong, and stays · `C17` a word on a note's `tags:` line that `TAGS.md` does not list, once a word with
+the number of notes: it still filters, and it is not a tag until it has a line with its definition (it is counted with the
+words keepers read, and offered to the review over the bar of TAGS.md) · `C18` a note
+says in its own words that it builds on or replaces something, a keeper read it, and no note answers to the name,
+neither as written nor by a path or id in the words themselves: the link is not in the lineage until a second
+or third reading or a line of frontmatter names the note · `C19` a note links two names that a line of `ALIASES.md`
+joins (the link is dropped, as a thing is not linked to itself): two things a note links are two things, so take one
+name off the line and write `not: a / b`, unless the note is wrong. No rule of the merge, no curator and no review
+joins two names that a note links; only a person's line can, and this is the report of it. `C7` covers kind words and
+tag words as it covers relation labels and type words.
 
 ### 6. The user-owned files
 
-The domain is three registries, seeded by the first dream (`KINDS_SEED`, `TYPES_SEED`, `EDGES_SEED` in `memory.py`) and
-read by `load_domain()` before every command. A line is `- name[ (proposed YYYY-MM-DD)]: definition | field: value | …`,
+The domain is four vocabularies under one rule (`skills/memory-dream/guides/vocabulary.md`): `KINDS.md`, `TYPES.md`
+and `EDGES.md`, seeded by the first dream (`KINDS_SEED`, `TYPES_SEED`, `EDGES_SEED` in `memory.py`) and read by
+`load_domain()` before every command, and `TAGS.md`, which has no seed. Each takes `promote: U uses, N notes, A areas`,
+`budget: B` and `probation: D days` (defaults: KINDS 5/5/2, 40; TYPES 5/5/2, 40; EDGES 5/5/2, 24; TAGS 3/3/1, 30; 60
+days each), `drop: a, b` and `keep: word ×uses (YYYY-MM-DD), …`: a word the review answered `label` for, offered again
+only once its uses are twice that. A word outside a file is counted at every merge and offered to the review over
+the bar while the budget has room; the review's alias goes on the line's `aka:`, its new line is marked proposed, and a
+proposed line still under the bar after the probation goes back to a word. A line is `- name[ (proposed YYYY-MM-DD)]: definition | field: value | …`,
 the fields after the definition in any order; `#` lines are comments; a hand-written line is permanent. Editing any of
 them re-derives the graph from the cached readings at the next dream, with no model call and no note re-read (the
 readings keep the dreamer's raw words; the registries decide what they mean).
@@ -857,26 +1302,77 @@ readings keep the dreamer's raw words; the registries decide what they mean).
 `prefix: a, b` (filename prefixes), `area: x, y` (areas whose notes default to this kind), `family: parent` (the class
 tree), `role: question|evidence|state|rule|reference|log` (project work = question, evidence, state), `digest: current`
 (heads the digest), `conflicts: yes` (compared for disagreement; a child kind counts as its family), `answers: yes` (a
-note of this kind built on a question answers it), `not: …`.
+note of this kind built on a question answers it), `replaces: a, b` (kinds or families outside its own that a note of
+this kind may replace when a keeper reads it so: the seed gives `correction` `replaces: term`), `aka: a, b` (a keeper's
+words read as this kind), `not: …`. A kind with a `family:` and no `role:` takes its family's role.
 
 `TYPES.md` (types of thing): `promote: U uses, N notes, A areas` · `budget: B` · `probation: D days` · `pack: research,
 ops` · type lines with `aka: a, b` (the dreamer's words read as this type), `family: parent`, `not: …` · `drop: a, b`
-(words that are never things). A thing typed outside the file keeps its word as `other/<word>`; words over the bar are
+(words that are never things) · `drop-names: *.py, nb-*, …` (names that are never things whatever their type; `*`
+stands for anything; a file without the line takes the seed's, files and notebooks; a line with nothing after the
+colon keeps every name, for a base about code). A thing typed outside the file keeps its word as `other/<word>`; words over the bar are
 offered to the review, which may alias them onto a type, admit a new type (with `| family: F`) within the budget, keep
 the word, or drop it; a proposed type still under the bar after the probation is demoted to a word.
 
 `EDGES.md` (types of link): the same settings and `pack: software, research, ops` · type lines with `aka: a, ~b` (`~` =
-read in reverse), `shape: s → o` (`*` for any; `same`) · `drop: a, b`. `ALIASES.md`: `- canonical = other, …` ·
-`not: a / b`. `CONFLICTS.md`: `- a > b` (a supersedes b) · `compatible: a / b` · `- a ? b` (unsure). `DIGEST.md`:
-generated by every dream, ≤ 40 lines, never edited by hand. Removing a type line from `EDGES.md` or `TYPES.md` loses
+read in reverse), `shape: s → o` (`*` for any; `same`), `walk: word, phrase, stem*, (a/b) c, ~inward` (the words of a
+question that make `ask` follow this type from a thing the question names; `*` any letters, `(a/b)` either, `~` the
+link read the other way, as in "what uses X") and `hops: 2` (the links chain: an input of an input is an input, and
+`ask` goes two steps) · `drop: a, b`. A type line without `walk:` or `hops:` takes the seed's line of the same name,
+so a file written before the fields existed answers as it did; a type the seed does not have is followed only once
+its line says by which words. `TAGS.md` (tags): `- tag: what it means | aka: other spellings | family: parent` (the
+tree the graph page shows the tag column in). It has no seed: a tag belongs to one base. Writers pick from it, and
+once it lists a tag keepers are shown it and asked for tags; both may give a word it lacks. `ALIASES.md`: `- canonical = other, … [| why: … | by: …]`
+(what follows the first ` | ` is for people: the reason and who decided; the curator signs its lines `by: curator
+<date>`, and a line without `by:` is a person's) ·
+`not: a / b`. `CONFLICTS.md`: `- a > b` (a supersedes b) · `compatible: a / b` · `- a ? b` (unsure) · `dropped:
+<note.md | folder/> (YYYY-MM-DD) > <what it had replaced>, …`, written by `memory.py drop` and by nothing else: the
+build reads it as a pass-through in a line of replacements, so a clone with no `_dream/` builds the same lineage.
+Deleting the line and restoring the file undoes a drop; a line whose note exists is reported (C8) and ignored.
+`SETUP.md`: written once by the agent that sets a memory up, for the agents that come after: what the memory is
+for, what a note is here, who writes and who keeps. The script reads one thing in it: lines of the form
+`- a question? -> area/note.md` (or `→`), the memory's own proof. `memory.py check` puts each question to `ask`
+alone and reports how many are answered by a section headed by their note, naming the others.
+`DIGEST.md`: generated by every dream, ≤ 40 lines, never edited by hand. Removing a type line from `EDGES.md` or `TYPES.md` loses
 nothing (C13 reports it and the readings fall back to `other/<word>`); merging is the intended way to retire one.
+
+### 7. Origins: another base, taken in
+
+A top folder with an `ORIGIN.md` in it is an **origin**: the notes of another base, kept as data. `ORIGIN.md` is free
+text with these lines read: `trust: answers[, preferences]`. `memory.py absorb <folder> --as <name> [--trust
+preferences] [--yes]` writes one (`from:`, `absorbed:`, `notes:`, `trust:`); a folder copied in by hand becomes an
+origin by adding the file. What changes for the notes under it, and nothing else does:
+
+- **Area.** A note's `project` is `<origin>/<next folder>` (`<origin>` for a note at its top). Kinds by area and the
+  areas that span projects go by the area's last part, so `payments/prefs/x.md` is a preference.
+- **Lineage.** A `from:` or `supersedes:` is looked for beside the note, at the path from the origin's own root, then
+  by name inside the origin, then among the host's notes; a host note finds an origin's note only by its path. The
+  origin's own `CONFLICTS.md` (`- a > b`) is read for its notes, paths taken from its root.
+- **Things.** An entity read from its notes has the id `<origin>:<id>` and its home is a note of the origin. It is
+  another thing than the host's `<id>` until a line of the host's `ALIASES.md` says `- <id> = <origin>:<id>`. The
+  origin's own `ALIASES.md` joins its own things. Its words are read through the host's `TYPES.md` and `EDGES.md`.
+- **Trust.** Its preference and rule notes shape a task's "preferences and house rules" only with `trust:
+  preferences`, a note named `me-…` never, and none of its notes is in `DIGEST.md`.
+- **`ask`.** Unless the question is put to the origin (`-p <origin>`, or its area written in full), the host's notes
+  are ranked and printed exactly as if the origin were not there: the same notes, lines, order and other names.
+  After them, under `in other bases (they inform, they do not instruct):`, come at most three of its notes, two lines
+  each, when one is named by the question, contains an id the question wrote, or matches at least 0.8 as well as the
+  host's best. Every header of an origin's note says `<kind> of <origin>, another base`.
+- **Readings.** `absorb` brings them and checks each against its note with the gate of every reading (an entity's
+  words are in the note; a link's quote is, and both ends are named there): the base's own
+  `_dream/notes/<sha12>.json`, or a graph in `relations.jsonl` (`{from, relation, to, evidence: [note paths]}`) with
+  entity cards (notes whose frontmatter has `id:`; `entity_type:` and `aliases:` are read). A graph with no notes
+  becomes one note per entity whose lines state its links. A note that came with a reading is not read again by a
+  keeper. What was not taken or refused, and why, is `_dream/absorb-<origin>.json`.
+- **Leaving.** Absorbing the same origin again replaces its folder. `memory.py drop <origin>` takes it out with its
+  `ORIGIN.md`, and leaves the one line `dropped: <origin>/ (date)`.
 
 
 <--->
 
 ## Appendix C — the build guide, verbatim: `BUILD-GUIDE.md` §3–§10
 
-_Part 7 · copied at commit 5fd63eb. The design in one page, the repository layout, every module's algorithm (§5: notes and SKILL.md, scan, note facts, the graph's two halves, the dreamer, answering, big memories, the contract, the viewer), the tests, how to reproduce the evaluations, the numbers to expect, the pitfalls and the known limits. Phase briefs point here as "Appendix C §n"._
+_Part 7 · copied at commit 680dbfe. The design in one page, the repository layout, every module's algorithm (§5: notes and SKILL.md, scan, note facts, the graph's two halves, the dreamer, answering, big memories, the contract, the viewer), the tests, how to reproduce the evaluations, the numbers to expect, the pitfalls and the known limits. Phase briefs point here as "Appendix C §n"._
 
 ### 3. The design in one page
 
@@ -884,12 +1380,19 @@ _Part 7 · copied at commit 5fd63eb. The design in one page, the repository layo
    change is benchmarked against a grep-only agent on the same questions.
 2. **One call.** Round 1 lost to grep (2.3× cost) because of round trips: every request re-sends ~37k tokens of
    context. `ask` takes every question at once and prints only the lines that answer.
-3. **Lineage is written by the author, not inferred.** `from:` (built on) and `supersedes:` (overturns) in
-   frontmatter; a superseded note is shown as history with its successor.
-4. **The index is optional for answering** and earns its keep for aliases, dedup, the viewer and management.
-   Measured on a real Haiku index of 1,677 notes (RESULTS F4, F9): with it `ask` gains 0.8 points of gold recall
-   and 6.4 on alias questions for 5% more characters; without it nothing is missing. It must stay cheap and
-   conservative: loose names hurt retrieval.
+3. **Lineage is the author's when it is written, and read when it is only said.** `from:` (built on) and
+   `supersedes:` (overturns) in frontmatter come first and always win; a superseded note is shown as history with
+   its successor. Where a note says it only in its own sentences ("Builds on exp-303 and the isotonic score map"),
+   a cheap keeper reads it, each item with the note's own words, and the script places it by exact rules (a path or
+   an id; a note replaces one of its own family; not a newer note; not two that claim each other). What cannot be
+   placed is listed (C18) and printed by `ask` beside the note, never dropped in silence.
+4. **An agent is as right as what the memory holds.** It makes one call and answers from it, so on a base whose
+   links are only in prose the readings are what make a chain whole: as first read the memory held 94% of the
+   links and its lineage alone answered 83 of 98 set questions, and Opus with it scored 82 (RESULTS S6). Measure
+   the lineage alone (`eval/linkage.py lineage`) before touching retrieval. On a base that writes its lineage in
+   frontmatter the index stays optional for answering, as measured before (RESULTS F4, F9: 0.8 points of gold
+   recall and 6.4 on alias questions for 5% more characters), and earns its keep for aliases, the viewer and
+   management. It must stay cheap and conservative: loose names hurt retrieval.
 5. **The domain is three registries, not code.** `KINDS.md` (kinds of note), `TYPES.md` (types of thing) and
    `EDGES.md` (types of link) are seeded for data, analytics, software and finance and read before every command; the
    extraction prompt is fixed guidance filled from them. Both vocabularies are constrained open: a word that fits no
@@ -897,7 +1400,33 @@ _Part 7 · copied at commit 5fd63eb. The design in one page, the repository layo
    on probation. A registry edit never re-reads a note (the cached readings keep the raw words; the registries decide
    what they mean at merge time), and a type is retired by merging, not deleting (a deleted line is reported, C13).
 6. **Scale by routing, not by heavier machinery.** Past 10,000 notes, `ask` greps only where a question points,
-   reads an SQLite index row by row, and the viewer splits into an overview plus one page per area.
+   reads an SQLite index row by row, and the viewer splits into an overview plus one page per area. A folder too
+   large to list in a prompt is shown to a keeper by what is near the lines it reads (RESULTS S7).
+7. **Cheap readers, exact scripts.** Every model step is one prompt that returns JSON with the note's own words; the
+   script decides what is kept. Nothing is joined or placed by how alike two strings look: a name is one thing
+   because a keeper read both and said so (the curator), and a phrase is a note because a keeper chose it from the
+   notes the script showed.
+
+**What a dream does, and what it costs.** Measured for the bank of 1,677 notes on Haiku 5.5, once with its forty
+project folders and once with them poured into one (RESULTS S5 to S8). `dream --dry-run --packets` gives the
+estimate for a memory before anything is called.
+
+| stage | who | what it does | for the 1,677 notes |
+|---|---|---|---|
+| plan | script | finds the notes that are new or changed; checks pointers into code and tags | no call |
+| first reading (`index`, `PACKET`) | Haiku, a dozen notes a call | the things each note names, the links it states, and what it says it builds on or replaces, each with a quote | about 145 calls, $1.28 to $1.57, 17 to 22 minutes at six calls at once |
+| grounding (`ground`) | script | drops what its quote does not show; sends a lineage line it could not ground to the second reading | no call |
+| second reading (`PLACE`, `run_place`) | Haiku, up to 45 lineage lines of a folder a call | every member of every line that states lineage, each with the note meant; in a folder too large to list, beside the notes near the line | 50 to 77 calls, $0.18 to $0.28, about 3 minutes |
+| third reading (`CHOOSE`, `run_choose`) | Haiku, 8 items a call | the words two readings could not place, beside the six notes they could mean, with their first lines | 16 or 17 calls, $0.02 to $0.05 |
+| build (`build`, `lineage_as_read`) | script | places what was read by exact rules, merges names, decides what is current, the 18 checks | no call, about a second |
+| curator (`CURATE`) | Haiku, a folder a call | which names are one thing, each join signed with its reason; the script refuses a join that breaks its rules | 7 to 49 calls |
+| review (`REVIEW`) | Haiku, one call | labels mapped onto link types, and which of two conflicting live notes stands | 1 call; with the curator $0.03 to $0.12 |
+| write | script | `graph.json`, the page, `DIGEST.md`, the readings in `_dream/notes/` | no call |
+
+$1.59 for the bank with folders and $1.92 in one folder, about a dollar a thousand notes, paid once: a note is read
+again only when its text changes, and the readings kept in git let a clone rebuild the same graph with no call. With
+no model command nothing is read: `ask`, the checks, the digest and the page all work, and lineage is what the
+frontmatter says. How an agent sets a memory up and has it read is the skill's section "Setting a memory up".
 
 ---
 
@@ -905,14 +1434,23 @@ _Part 7 · copied at commit 5fd63eb. The design in one page, the repository layo
 
 ```
 skills/memory-dream/
-  SKILL.md                     what the agent reads (41 lines): read, write, end of session
-  scripts/memory.py            ask · dream · viz · check · log  (stdlib, ~1,900 lines)
+  SKILL.md                     what the agent reads: read, write, end of session, the vocabulary, setting up
+  guides/                      optional: vocabulary.md (the one rule), scenarios.md (where the lists start),
+                               knowledge-graph.md (the graph page for any data)
+  scripts/memory.py            ask · dream · viz · check · log  (stdlib, ~3,200 lines)
+  scripts/graph_page.py        the knowledge-graph page for any graph (JSON, or two CSV tables), through memory.py
+  scripts/stores.py           optional hosted stores (PostgreSQL, Neo4j) and the CSV export; imported only when MEMORY_STORE is set
   assets/viz.html              viewer template (html-lite habits; normal, overview and area modes)
+  assets/knowledge-graph.html  the page to show a memory, with d3.v7.9.0.min.js and its LICENSE-d3 (§5.10)
   agents/memory-dreamer.md     Haiku subagent for file mode
 .specs/memory-dream/           build-spec.md (v0.4 spec), RUNBOOK.md, RESULTS.md (rounds 1–4)
 tests/
   fixture/memory/              churn-2026: 25 notes + 5 log days (hand-written ground truth)
-  acceptance.py                A1–A20 (spec) + A24 (big memories), fake dreamer, < 1 min
+  acceptance.py                46 checks: A1–A20 (spec), A24 (big memories), A25–A43 (phases A–J), A44–A49 (one
+                               vocabulary rule, identity by evidence), fake dreamer, ~30 s
+  retrieval_gate.py            CI floors for the model-free retrieval numbers: bank (326 questions) and software fixture
+  store_parity.py              a hosted store (MEMORY_STORE=postgres) gives identical ask output and the same graph
+  fixture-software/memory/     a software project (payments-api: services, modules, ADRs, bugs, releases, an incident)
   fake_dreamer.py              deterministic dreamer (regex extraction) for tests and profiling
   haiku_cmd.py                 MEMORY_LLM wrapper around `claude -p --model haiku`, logs cost per call
   real_model.py, truth.py      Haiku runs against the fixture's ground truth
@@ -920,6 +1458,8 @@ eval/
   bank/generated/              56× test bank: 1,648 Haiku-written notes in 47 areas
   questions/                   366 questions with gold notes and reference answers
   retrieval.py                 offline: did ask print the gold notes and the answer's numbers?
+  stability.py                 offline: the same answer under any hash seed, file order and company? (phase J)
+  graph_probe.py               offline: what plain graph methods find in a dreamed graph (loops, hubs, roles; PLAN.md §8)
   judge.py                     Haiku judge: correct / partial / wrong vs reference answers
   agent/                       Opus agent eval (batches, runs, usage, judge, summarize)
   scale/                       100× world, timing, tracing, profiling
@@ -961,37 +1501,78 @@ old references still resolve).
 #### 5.3 Note facts (`parse_note`, `note_facts`)
 
 From each note's text: frontmatter (`from`, `supersedes`, `type`, `updated`), the `# ` title and its line, `[[links]]`
-outside code, and every slug-like token in the body (`[a-z][a-z0-9]*(-[a-z0-9]+)+`). Cached per path and content
-hash in `_dream/store.db` so a dream re-reads only changed notes.
+outside code, every slug-like token in the body (`[a-z][a-z0-9]*(-[a-z0-9]+)+`), and its pointers into files
+(`POINTER`: `path#symbol`, `path:line "quoted words"`, `path:line`). Cached per path and content hash in
+`_dream/store.db` so a dream re-reads only changed notes.
+
+Pointers (`pointer_states`, CONTRACT §1): at every dream each one is looked up in the project's files (`code_root`:
+the repository around the memory): a symbol as a definition, quoted words on a line, a bare line by the text it
+named when first seen. States intact, moved (with the line it is on now), changed, gone; C16 for the last two. A
+name that was never a file of the project is not a pointer. `ask` looks the pointers of the notes it prints up
+again, so the line it shows is today's, and marks a note STALE when one no longer holds. This is not a code index:
+nothing is parsed, and files are not things unless `TYPES.md` says so.
+
+A definition (`define_line`, the four patterns of `DEFINES`) is looked for form by form, and the first form found
+anywhere in the file decides: a keyword before the name, a block that opens, an assignment at the start of a line, a
+key at the start of a line. A call is no form, and the form a symbol was first found by is kept with the pointer so
+that a weaker one is not taken later. Quoted words (`words_rx`) are never found inside a longer word; on several
+lines and no longer on their own, a line that begins with them comes first, then the nearest. Do not fold these into
+one pattern that takes the first match: `eval/pointer_probe.py --built` scores the lookup on this repository's
+history, and that version put 12 of 209 symbols on the line of a call or of a local variable.
 
 #### 5.4 The graph, note half (`notes_part`)
 
 - One record per note: path, id (filename), project (top folder), title, line, kind (`kind_of`: frontmatter `type`
-  with Claude Code's user/feedback/project/reference mapped to preference/rule/note/note, else the dreamer's kind unless
-  it is the fallback "note", else the filename prefix (the `prefix:` fields of `KINDS.md`: `exp- feat- ds- dec- fnd- find-
-  q- metric- plan- req- risk- inc- rpt-` in the seed) or `…-vN` = model, else the area (the `area:` fields: `prefs/
-  glossary/ corrections/ reporting/ howto/ log/`), else `note`), updated (frontmatter `updated`
+  with Claude Code's user/feedback/project/reference mapped to preference/rule/note/note, else the area when it has a
+  kind (the `area:` fields: `prefs/ glossary/ corrections/ reporting/ howto/ log/`), else the kind whose prefix is the
+  first or second part of the filename (the `prefix:` fields of `KINDS.md`: `exp- feat- ds- dec- fnd- find- q- metric-
+  plan- req- risk- inc- rpt-` in the seed), else `…-vN` = model, else the dreamer's kind unless it is the fallback
+  "note", else `note`: the folder and the name a writer chose come before the dreamer's reading), updated (frontmatter `updated`
   or `modified`, log filename date, or mtime), superseded_by. `general_areas` judges an area on its kinded notes only.
 - Edges: `from` and `supersedes` resolved by relative path, then exact path, then unique filename, then same-project
   filename (warning C1 if ambiguous), then moved paths; unresolved → C2. Plus `refs`: `[[links]]`, the dreamer's refs,
   and any body slug that names a note in the same project.
+- Tombstones (`parse_dropped`): a line `dropped: <note.md | folder/> (date) > <what it had replaced>` in
+  `CONFLICTS.md`, written only by `memory.py drop`. A reference that finds no note and names a tombstone is not C2:
+  a `from:` marks the note as built on a dropped note (C14), a `supersedes:` becomes an edge to each note the dropped
+  one had replaced, followed through further tombstones (`by: "drop"`). So a line of replacements holds when a note
+  in its middle leaves, on any clone, with no old graph. The graph's `dropped` list carries what was recorded.
+- `drop <note | folder> [--yes]`: prints what goes with the target and stops; with `--yes` deletes the files and their
+  readings, appends the tombstones, and runs the dream's plan, graph and write stages with no model. Notes whose every
+  `source:` is dropped go too. A file that is gone without a drop is never treated as one: the dream keeps where it
+  stood in the manifest (`gone`) and reports C15 with the command.
+- Origins (`ORIGINS`, `area_of`, `origin_of`; CONTRACT §7): a top folder with an `ORIGIN.md` is another base's notes.
+  One function gives a note's area everywhere (`<origin>/<next folder>` under an origin, the first folder otherwise),
+  so its kinds by area survive. A lineage target is looked for inside the origin before the host and never guessed
+  across; an entity read from its notes is `<origin>:<id>` until a line of `ALIASES.md` joins it; its preferences are
+  served only with `trust: preferences`; none of its notes is in the digest. In `ask` the host's notes are ranked as
+  if the origin were not there (their own document frequencies, their own things' names) and at most three of its
+  notes follow in a block of their own. `absorb <folder> --as <name> [--yes]` copies a folder in as one, brings its
+  readings through `ground()`, turns a `relations.jsonl` with entity cards into readings, and reports what it refused.
 - Warnings: C1 ambiguous, C2 not found, C3 indexing failed, C4 dropped ungrounded entity/relation, C5 unindexed,
   C6 no `# ` line, C7 review pending (labels, budget), C8 bad EDGES/ALIASES/CONFLICTS line, C9 NUL bytes in a note
-  (binary-looking), C10 conflict pending, C11 a note over 40 lines.
+  (binary-looking), C10 conflict pending, C11 a note over 40 lines, C14 built on a dropped note or left the newest of
+  its line by a drop, C15 gone without a drop, C16 a pointer into a file that no longer holds, C17 a tag that
+  TAGS.md does not list, C18 lineage a note states in prose that no note answers to, C19 a note links two names that a
+  line of ALIASES.md joins. `check` also runs the memory's own proof (`proof`): each `- question? -> note` line of
+  `memory/SETUP.md` is put to `ask` alone, and the line counts when a section of the answer is headed by that note.
 
 #### 5.5 The graph, vocabulary half (`build`, `merge_entities`)
 
 Entities, from every note's extraction:
 1. Key = `fold(id)`: lowercase, runs of space `_` `.` `-` → `-` (`cards.txn_daily` = `cards-txn-daily`).
 2. Union-find: every ALIASES.md line merges its ids (forced); `not: a / b` lines and version pairs (ids differing
-   only in digits) are never merged.
+   only in digits) are never merged, and no rule merges two ids that a reading links to each other (`read_links`:
+   two things a note links are two things; a person's line that joins them is reported, C19).
 3. Surface rule: if exactly one other entity writes this id as a surface form (and ≤ 3 users), merge.
 4. Keep an entity only if it has a home note (a note whose filename is its id), is mentioned in ≥ 2 notes, or is
-   named in ALIASES.md; drop file-like ids (`.py .sql .ipynb .csv`, notebooks).
+   named in ALIASES.md; drop a name that the `drop-names:` line of `TYPES.md` matches, as written or folded (the
+   seed's line: `*.py, *.sql, *.ipynb, *.csv, *.parquet, *.json, *.md, *notebook*, nb-*, *-script`; `name_drop`).
 5. Canonical id: ALIASES.md lead, else the most used raw id; type by majority vote over the occurrences' types read
    through `TYPES.md` (`canon_occ`: the dreamer's type or label that is a type or alias → that type; a word that fits
    none → `other/<word>`, counted for the review; a word on the `drop:` line removes the occurrence); headline = best
-   current note.
+   current note (a title-line mention, then a finding or decision, then the latest date, then the first by path; the
+   file's modification time is never asked, since a clone does not keep it).
 
 Relations, two tiers: the dreamer gives each relation a `type` (an EDGES type or alias, or `other`) and a `label` (the
 note's own verb). Listed types and their aliases (`~` = read in reverse) are kept with evidence `path:line`; a link
@@ -1004,6 +1585,18 @@ Type words go through the same gate (`vocab_gate`, shared): `TYPES.md` has its o
 `probation`; the review's `etypes` answers alias a word onto a type, admit `new: <definition> | family: <F>`, keep the
 word, or drop it; `tvocab` and `proposed_types` in the graph mirror `vocab` and `proposed`. A type line removed by hand
 from either file while readings still use its word is reported (C13); the readings show as `other/<word>`.
+Kind words and tag words go through the same gate and the same review, and one function admits every answer
+(`apply_terms`): a keeper's `other: <word>` for a note no kind fits is kept in its reading as `kind_word` (the note
+counts as `note` until KINDS.md has the kind or an alias, `aka:`, and then counts as that kind with no re-read; a kind
+given a family takes its family's role); tags come from notes' `tags:` lines and from the keepers' `tags` (at most
+three a note, given from the TAGS section of their prompt), both resolved through TAGS.md at every merge. The TAGS
+section, its rule and the reply's `tags` key (last) are in the prompt only once TAGS.md lists a tag (`tag_fill`):
+asked first in the reply, tags cost a third of the links on the fixture (RESULTS phase T). `KINDS.md`
+takes `promote` (5/5/2), `budget: 40` and `probation`, and `TAGS.md` `promote: 3 uses, 3 notes, 1 area`, `budget: 30`
+and `probation`; the review answers `kinds` and `tags` as it answers `etypes`; `kvocab`/`proposed_kinds` and
+`gvocab`/`proposed_tags` mirror `vocab`/`proposed`. In every file a `label` answer is remembered on a `keep:` line
+(`word ×uses (date)`) and the word is offered again only once its uses double, so a word the review kept is not asked
+about on every run. The rule as an agent reads it: `skills/memory-dream/guides/vocabulary.md`.
 Conflicts: two live `…-vN` siblings in one area, two live notes with the same title, or live notes of one kind
 (decision, model, finding) in one area, unlinked, sharing an id-like title token or two rare words, are queued (C10,
 20 per review); verdicts persist in `memory/CONFLICTS.md` (`- a > b` becomes lineage, `compatible: a / b`, `- a ? b`);
@@ -1011,17 +1604,35 @@ notes are never edited.
 
 The seed vocabulary (8 types): `uses`, `produces`, `part-of`, `trained-on`, `evaluated-on`, `measured-by`,
 `replaces`, `owned-by` (full alias lists and `shape:` fields in `EDGES_SEED`; a file written before shapes existed keeps
-the seed's shapes). The seed thing types (24, `TYPES_SEED`): person, team, organisation, term, metric, tool, document;
+the seed's shapes). The seed thing types (27, `TYPES_SEED`): person, team, organisation, term, metric, tool, document;
 dataset, segment, feature, model, pipeline, dashboard; service, module, environment, release; instrument, portfolio,
-account, counterparty, policy, scenario, desk — each with aliases, a family where it has one, and `not:` on the most
-confusable. The seed kinds (19, `KINDS_SEED`): question, experiment, finding, incident, decision, plan, requirement,
-risk, dataset, feature, model, metric, report, term, preference, rule, correction, log, note, with prefixes, areas,
+account, counterparty, policy, scenario, desk; flag, test, issue — each with aliases, a family where it has one, and `not:` on the most
+confusable. The seed kinds (23, `KINDS_SEED`): question, experiment, finding, incident, decision, plan, requirement,
+risk, dataset, feature, model, metric, report, component, design, bug, release, term, preference, rule, correction,
+log, note, with prefixes, areas,
 families, roles and the `digest`, `conflicts` and `answers` flags. Evidence: 81% of 5,196 extracted links fit them and 365 of
 366 questions need lineage, a single note, or one of the 8 (`eval/type_coverage.py`, `eval/question_relations.py`);
 with Haiku on 70 notes the two-tier prompt gives 81% typed, 19% labels, 0 invented types (RESULTS "Phase C").
 
-Review candidates: new entities of the same type that share a rare surface form or have similar folded ids
-(difflib ≥ 0.85); pairs with two different home notes are never queued.
+Review candidates (`candidates`): new entities of the same type that some note writes with the same words; pairs with
+two different home notes, or that a note links to each other, are never queued. Each side of a pair is shown by its
+card, the curator's (`thing_cards`, below), and the pair by what the two are both linked to (`shared_links`). Nothing is proposed from how two names look. Do not bring a string
+distance back: on the bank the ratio that used to do it (0.85) offered 46 pairs, 5 of them one thing (all plurals)
+and 41 siblings such as aml-oot-2026h1 / cli-oot-2026h1.
+
+The curator (`CURATE`, `Dream.cards`, `Dream.run_curate`): identity by reading. For each folder whose things changed
+since it was last read, one prompt lists them, one card each (`thing_cards`): its type, its written forms, the number
+of notes, what its own note says it is (`is:`, that note's title), what the notes link it to (`links:`, the three best
+attested, → from it and ← to it) and a line that mentions it, from another note than its own; the answer names the
+ones that are one thing under two names, each with a reason. Identity is read from what a thing is and what it is
+linked to, never from a name alone. A join is a
+line of `ALIASES.md`, `- a = b | why: … | by: curator <date>`. The script holds six rules whatever the answer says:
+both are on the folder's list; never two versions; never against a `not:` line; never two things a note links; the name joined to another is used
+in this folder alone, and a thing whose note is in another folder is not renamed here; no line may come to join two
+things that each have a note. The folder's signature after the joins is kept in the manifest (`curated`), so the
+same things are not read twice; at most 60 folders a dream. With a command it runs before the review, `-j` folders
+at a time; without one the prompts are `curate-<folder>.prompt.md` in `_dream/pending/`, written with `--prompts` or
+`--packets` and answered like the others.
 
 #### 5.6 The dreamer (`dream`)
 
@@ -1037,14 +1648,98 @@ constants, each with the measurement that set it.
   entities of the note's project plus 20 most-mentioned shared ones
   (`Known`, one sort per wave), so ids are reused and the prompt stops growing (~2.2k tokens plus the CLI's own ~4.8k).
 - **Grounding** (`ground`): an entity survives only if one of its `as` strings occurs in the note; a relation only if
-  its quote occurs. Dropped ones are counted (C4).
-- **Command mode** (`MEMORY_LLM` set): waves of `-j` parallel calls, one retry for unusable answers; notes ordered by
+  its quote occurs. Dropped ones are counted (C4). The same holds for `built_on` and `replaces`, the two lists in
+  which a keeper says what the note itself builds on and what it replaces: an item is kept with the words that say so.
+- **Lineage as read** (`lineage_as_read`, in `build`): each kept item becomes a `from` or `supersedes` edge marked
+  `by: "reading"`, once what it names is placed: as a note by path or file name (the note's own folder first), else as
+  the home note of the thing of that name after the merge. Frontmatter and `CONFLICTS.md` win. Replacements are
+  collected first and then judged together: none from a note older than the one it names, none from a note of
+  another kind when a note of the replaced note's own kind claims it too, none when two notes claim each other.
+  These three were set on the whole worn bank (RESULTS S5), where a plainer rule, one kind only, held 68% of the
+  replacements and these hold 91%; do not go back to judging each claim as it comes, in note order. So that a keeper can
+  name the note a phrase means ("the dispositions dataset"), both prompts carry `FOLDER`: the notes of the folder as
+  `file name: first line` (`folder_lines`, at most 80 a folder), part of the prefix that every call of a folder shares.
+  One more exact step comes last (`named`): an item no note answers to, whose own words name one note by its path
+  or id that no other item of the note took, is that note ("Replaces glossary/brier.", written down by a keeper as
+  the thing `glossary-brier`: 13 on the worn bank, all right). Only a word written like a path or an id is looked
+  up, never a plain word of the sentence. And a replacement is taken from a note of the replaced note's own family
+  only, unless the replacing kind's line in KINDS.md names the other under `replaces:` (the seed: a correction
+  replaces a term). "pbs-gmm-v3 replaces the kmeans and gmm-v2 tables", in a decision, had made the decision the
+  replacement of the model, and the note in force wrong (RESULTS S8); on the worn bank the rule refused 20 claims
+  and no true replacement. A version may end in a letter: `bsm-app-gbm-v10a` is a model, as `…-v10` is.
+- **Grounding does not lose a line** (`ground`, `recheck`): an item whose copied words are not in the note is not
+  kept, as before, but the lines that write what it names are put to the second reading. A keeper had copied
+  "Builds on aml-xgb-v3, …" for a line that says v2, and the four members of that line were lost without a trace.
+- **The second reading** (`PLACE`, `Dream.run_place`): the first reading finds the lines of a note that say what it
+  builds on or replaces among everything else it does for a dozen notes, and of the things such a line names by a
+  phrase it left one in ten out without a trace (RESULTS S6). With a command, every such line is put to the keeper
+  once more, by folder, 45 lines a call, with the folder's notes by file name and one thing asked: every member of
+  the line, each with its own words and the note meant. The answer takes the first reading's place on that line:
+  one item a member, the member's words as its quote, marked `asked` so that a line is read twice and no more; a
+  member no note is named for stays, with its words, and is listed (C18). Nothing is lost by silence: an answer
+  with no member for a line leaves the line as it was, and an item whose name is written in the line stays. On the
+  worn bank, 1,462 lines in 50 calls for $0.18: `from` links held 94.3% → 99.5%, replacements 91.2% → 99.5%, the
+  questions its lineage answers exactly 83 → 93 of 98. Do not fold this into the first reading's prompt: the rule
+  is already there ("a sentence that names three gives three items") and was not kept. What works is the line
+  alone, with nothing else to do.
+- **A folder too large to list** (`FOLDER_SHOWN`, 200 notes; `$MEMORY_FOLDER`): a prompt cannot carry its notes by
+  name, and the first 200 by alphabet are no help. The second reading then shows the keeper the notes *near* the
+  lines of a call (`PLACE_NEAR`): those within four steps of a line's note by a name written in a note, either way
+  (`NEAR_STEPS`), and apart from them, under ELSEWHERE, the eight notes of the folder whose first line and file
+  name share the rarest words with the line (`NEAR_WORDS`). Lines of notes that name each other go into the same
+  call, and a call takes lines only while the notes to show for them fit in 120 (`NEAR_SHOWN`), so none is cut
+  for coming late in the alphabet. The script chooses what is shown and says how near it is; the keeper decides,
+  and no note is placed by its words. Three things were measured on the flat bank (`eval/hard/make_flat.py`, 1,224
+  notes in one folder; RESULTS S7) and should not be undone. Without a model, the note a phrase means is among
+  those shown for 99.5% of 750 phrases, 33 notes at the median; four steps alone hold 95.5%, the words alone under
+  90%, and a third rule on shared name tokens added nothing. The two kinds must be shown apart: as one list, a
+  look-alike from another project ("the logistic regression baseline", of which every project has one) made the
+  keeper answer that two notes could be meant, for 30 phrases whose note was near. And a shorter list does not
+  mend that: 70 notes a call in place of 200 left as many phrases unnamed and took five times the calls. The
+  first reading does less in such a folder: its `FOLDER` list holds only the notes its own notes name by file
+  name (`folder_lines(text=…)`), so it places ids, and a thing it cannot name it gives as an item with the note's
+  words, which is what puts the line before the second reading.
+- **The third reading** (`CHOOSE`, `Dream.run_choose`): words that two readings could not place are put once more,
+  each with the few notes of its folder (six) whose file name, first line and next two lines share its rarest
+  words, shown with those lines; the keeper says which note is meant or that none is, and an answer counts only
+  when it names one of the notes shown. Asked once (`looked`). Three phrases had cost four of the six questions the
+  flat memory's lineage got wrong: their note was on the second reading's list beside a look-alike, and by a title
+  alone the keeper would not choose ("the bg/nbd versus gbm accuracy test": exp-501, against exp-503 on the same
+  models). On the worn bank it placed 17 of 28 such words in 17 calls.
+- **What `ask` does with an item that is still not placed** (`loose_ends`): it prints the note's own words under
+  the note (`? it builds on «…», in its own words`), says `not the whole chain` on a `⇡` line that runs through such
+  a note, and carries the words on the note's line of the map. Do not drop these lines to save characters. `ask` is
+  a layer on grep, and an agent with grep reads that sentence; an `ask` that shows the derived lineage and is silent
+  about the link it could not derive knows less than grep, and the agent takes the silence for "nothing more".
+  These lines are only as good as what the memory knows it lacks: on the worn bank they changed nothing while two
+  thirds of the missing links were members a keeper had left out without a trace (RESULTS S6), which is why the
+  second reading asks for every member and keeps the ones it cannot name.
+- **Command mode** (`MEMORY_LLM` set): waves of `-j` parallel calls, one retry for unusable answers. A call runs in a
+  process group of its own (`run_command`): past `MEMORY_TIMEOUT` seconds (300) the whole group is killed, the pipes
+  are closed from this side and only the shell is waited for. Do not go back to `subprocess.run(timeout=…)`: it kills
+  the shell alone and reads on, so a hung grandchild keeps the dream waiting for good (`tests/hang_cmd.py` and a line
+  of `tests/e2e.py` hold this). Notes are ordered by
   project then date, one KNOWN per project (big memories: refreshed at most every 10 waves) so every call of a project
   shares one byte-identical prefix; its length goes to the command in `MEMORY_STATIC_PREFIX`, and `tests/haiku_cmd.py`
   puts that prefix in the system prompt, which `claude -p` caches (−32% per note on the sample, convergence 1.06×).
   Note text is capped at 16k characters. **No model**: nothing is written for a helper and `check` summarises C5 in
   one line; **`--prompts`** writes the prompts to `_dream/pending/` for the `memory-dreamer` subagent and ingests its
   answers on the next dream.
+- **Packets** (`--packets`; `PACKET`, `pack`, `packet_prompt`, `parse_packet`, `index_packets`): the same reading
+  asked for many notes in one call. The rules are cut from `EXTRACT`, so the two prompts cannot drift; each note
+  follows under `NOTE <sha12> <path>:` and is answered by one line of JSON that names it. A packet closes at
+  `PACKET_TEXT` = 6,000 characters of notes (a dozen short ones) or `PACKET_TOKENS` = 60,000 tokens of prompt, at
+  three characters a token, whichever comes first (`$MEMORY_PACKET="tokens,characters"`). The size is a measured
+  trade (RESULTS phase S): two dozen notes a call read thinner (0.60 of the things of a single call), a dozen read as
+  much and place more lineage, since the keeper sees the folder's notes together. With a command, `-j`
+  packets run at a time, KNOWN is refreshed between waves, and a note whose line is missing is packed once more;
+  without one the packets are files, named by the notes they hold. Every answer is grounded against its own note,
+  as a single call's is. Answer files are taken first in both modes (`take_answers`): a reading on file is never
+  asked for again. The stand-in dreamer builds the same graph from packets as from single calls.
+- **Dry run** (`--dry-run`, with or without `--packets`): prints the notes to read, the calls or packets, the tokens
+  in and out and a cost at `$MEMORY_PRICE="in,out"` ($0.10 and $0.50 a million, Haiku 5.5 under 100,000 tokens),
+  and says when a prompt would cross that line. It counts the prompts as sent and a reading at 3.2 times its note:
+  what a command adds to every call is not in it. It makes no folder, takes no lock and writes no cache.
 - **Review** (`REVIEW`, one call when due): labels over the bar (`alias T`, `alias ~T`, `new: <definition>`,
   `label`, `drop`), entity pairs (`same` / `different`), conflicts (`a supersedes b`, `compatible`, `unsure`). At most
   40 labels, 30 pairs and 20 conflicts per dream; the code, not the prompt, enforces bar, budget and offered pairs.
@@ -1076,15 +1771,25 @@ Per question:
    successor. Up to 8 notes ≥ 20% of the best. For every question, up to 4 relatives of the picked notes (parents, successors,
    children for "what came of") follow as a header plus their `# ` line (gold recall 0.895 → 0.920 for +11%
    characters when triggered by lineage words; for every question +1 point and +7 complete answers for +3%, F9). Weights in the `W` table.
+   Scores are exact sums (`math.fsum`) and every sort ends on the path, so notes that score the same come in path
+   order on every run and every machine, whatever the hash seed or the order grep lists the files in (phase J, A42).
 8. **Print**: under `▸ path · kind · date · from … · SUPERSEDED → newer`, the best 2–4 lines per note; whole notes
    when everything picked fits the budget (900 chars per question + 1,500). On a memory of ≤ 200 notes, when the
    whole memory would cost ≤ 1.2× the surgical output, print it all: per-question `▸ path` pointers, then every note
    by area — complete, and no dearer than `cat`. An id, version or number the question names that no note mentions,
    or a plain word found nowhere when the best note covers at most half the question's words, gets a
    `(weak match: 'x' found nowhere …)` line; the rule reads the question's own words, never the index's aliases.
+   A question about a set across the whole memory (`SET_WIDE`: "across every project", "whole memory", "other
+   projects", with no folder named) gets a line that says its matches are not the set and names the map to grep,
+   by the kind it asks for (`SET_KIND`: "which model notes" → `ask --list --kind model --all`). The map of every
+   note of a big memory is larger than a reader's context, and a session under a 100,000-token window that read it
+   was compacted and got 2 of 8 (RESULTS S7, S8). A project's map (`--list -p`) prints what rests on the folder from
+   outside, and what it rests on, under its header and before its notes, so that a read cut short keeps the line
+   that answers "which notes outside X rest on X".
 9. **Taste** (task intent only, `taste`): scored inside the general areas so project notes cannot crowd them out; a
    person named in the task, or named inside one of the three best-matching house notes (their meeting's roster,
-   their report), brings all their notes; house rules about the artifact asked for (chart, table, deck …) come along;
+   their report; on a line the task's own words matched, never one that only another question of the call matched),
+   brings all their notes; house rules about the artifact asked for (chart, table, deck …) come along;
    `prefs/me-*` always. Up to twelve notes, printed as their `# ` line.
 10. **Claude Code's auto memory** (`cc_search`, read-only): the project's auto-memory topic files are grepped once for
     every question; at most three files and two lines each, under `▸ claude-code: <file> · <type> · <date>`.
@@ -1104,7 +1809,7 @@ Per question:
 #### 5.8b The graph contract
 
 `.specs/memory-dream/CONTRACT.md` is the authority on every shape `memory.py` writes and reads: the graph (`graph.json`,
-`index.db`), the viewer's data island, the extraction cache, `store.db`, the manifest, the warning codes C1–C12 and the
+`index.db`), the viewer's data island, the extraction cache, `store.db`, the manifest, the warning codes C1–C19 and the
 grammar of EDGES.md, ALIASES.md, CONFLICTS.md and DIGEST.md. Every graph carries `schema: 1`; `validate()` checks a
 graph against the contract, `memory.py check` prints the result first, and A38 enforces it on the fixture (graph,
 `index.db` round trip, island). Build the viewer against the contract, never against the code.
@@ -1203,6 +1908,11 @@ when the page opens (tab order Timeline · Map · Connections; `#view=map` and `
   id, text and entity names; the best 20 listed with matched letters marked, every match kept in the lanes while the
   rest fade (in the graph view, the entities those notes mention light up); `/` focuses, arrows and Enter pick, Esc
   clears.
+- **Filters** ride in the search box as words: `tag:risk`, `type:model` (notes that mention a thing of that type or
+  of its family), `origin:policy-kb`, `kind:decision`, alone or with search words, so a `#q=` link carries them.
+  Beside the box a picker for each of tag, type of thing and base lists what this memory has and writes the word
+  into the box; a picker with nothing to list is not shown. The page gets `tags`, `tag_defs` and `origins` in its
+  data (`write_viz`); an area page of a big memory gets its own notes' tags.
 - **Health** (collapsed): warnings by code, superseded → current, unlinked notes, the review queue (pairs, labels
   over the bar, conflicts). Deep links: `#note=`, `#entity=`, `#area=`, `#q=`, `#health`.
 - **Modes**: whole memory; `area` (one page per area past `MEMORY_WIDE`, with "← all areas"); `overview` (one card per
@@ -1210,12 +1920,105 @@ when the page opens (tab order Timeline · Map · Connections; `#view=map` and `
   1,524 notes and 3,680 links drawn; its graph view lays out 400 entities and 1,355 current relations in 1.3 s;
   0 console errors on the bank and the fixture, headless (Playwright: `tests/viz_check.js`).
 
+#### 5.10 The knowledge-graph page (`assets/knowledge-graph.html`)
+
+The viewer is for working in a memory; this page is for showing one. It holds the things that have a link and the
+links alone, and nothing in it knows a domain, so the same page serves any memory and any graph given as nodes and
+links (`scripts/graph_page.py`). `write_kg` fills it after every dream that read links, and `viz` rewrites
+it; the page and d3 7.9.0 (ISC) sit in `assets/`, and it opens offline.
+
+1. **Islands.** A thing lives on the project holding at least 60% of the notes that name it among projects; a thing
+   no project names, on the shared folder naming it most; a thing several projects share, in the middle. When the
+   folders do not part the things (one island holds over half of them, or fewer than three hold three: a memory kept
+   in one folder), the islands are the communities of the links instead (Louvain, deterministic), each named for its
+   most linked thing. Islands are packed as circles (`d3.packSiblings`, the middle first, each island after those it
+   shares most links with), then settle into an ellipse the shape of the screen (pull to the centre weaker across
+   than down); things lay out inside their island with a short-range push, so they fill it instead of lining its rim.
+   Those are d3's forces (links, a many-body push within 34, a pull to the island's heart, its rim, a collide) ticked
+   by hand one island at a time over a grid of typed arrays: things on two islands never meet, and a grid finds the
+   neighbours within 34 at a small part of a quadtree's cost. The layout runs in slices along the entrance sweep
+   (120 ms at once, then before each frame 22 ms, or one and a half times what the last frame cost to draw where
+   drawing is slow, as without a GPU), so the page answers at once and an island blooms when it has settled; a
+   dragged thing settles its own island again, not the graph.
+2. **Things, links, tags.** Only a thing's id and a link's two ends are required (read by the names other tools give
+   them too: key, name, title, from/to, src/dst, start/end, a Cytoscape `data` wrapper); everything else is optional
+   and undeclared: a row may have fields others lack, a nested object is spread into its fields, and n/a, none or
+   unknown count as no value. A thing: an id, a label, an island (`group`), and tags. A link: source to target, a
+   type (named both ways: common ones built in, a memory's from EDGES.md, another graph's from `link_types`), a
+   direction (`->`; `<-`, turned round; `o-o`, none: one link however it is written, drawn in the accent, no flow
+   along it, its own ↔ group in the panel), the line that says so, and tags. A tag: a column, in each row a value or
+   several, of four sorts told by its values (`"sort"` settles it): a category repeats, each value a path whose
+   levels are split by `/` (`dataset/table/daily`); a time is an ISO date, a category of year/month/day read as
+   dates and in their order; a number (a thing's `size` sizes its dot, a link's `weight` its line and how hard it
+   pulls, or another number by `"use"`); a text is long or mostly its own (a definition, a citation), kept whole,
+   shown and searched with its owner, never coloured. Weight, time and provenance are tags like any other. A
+   memory's things carry their type under its family (TYPES.md `family:`, so `segment` is `dataset/segment`), the
+   projects whose notes name them, those notes' TAGS.md tags, Last noted (a time) and About (the key line of the
+   note that best says what each is); its links carry the stating note's kind, Stated (a time) and Replaced, and a
+   relation whose EDGES.md backward name is itself has no direction. Any other graph's tags are every column of its
+   nodes and links but the fields above, with `columns`, `link_columns` and `link_types` entries for the vocabulary
+   (`scripts/graph_page.py`, JSON or two CSV tables).
+   The page colours by one column, chosen in the legend: the seven top-level values with the most things (each with
+   2% of them) a colour each, the same hue for the same family in every memory, the rest one grey, "Everything
+   else". The legend is a tree: › opens a value into the level under it (and "Other …" for those that stop at it),
+   Everything else into the values without a colour and the things with none; pointing at any row lights its
+   things, clicking hides them. Search finds the values too, every level, and lights them until Esc, and finds a
+   thing by the words of its text tags; the panel shows its text tags and lists its categories, each a way to light
+   its kind. With 56 types in a long tail (`model/uplift`,
+   `question/open`, …) the colours fall on 7 of their 15 families and 23% of 20,000 things are grey (each still one
+   row to open, light, hide or find); taken flat, 7 types got colours and 60% were grey.
+3. **Motion with a reason.** It blooms in on a clockwise sweep with the camera easing out; while nothing is chosen,
+   pulses run along links between islands; a chosen thing flies into view on the smooth zoom path (van Wijk and
+   Nuij), its links flowing blue for what it uses and orange for what uses it, beside a panel of each link and the
+   line of the note that says it; the legend lights a group, a panel row makes its thing beat, an island click flies
+   to it, the tour visits the most linked things. Names never cover one another. `prefers-reduced-motion` stills it.
+4. **Six looks, one page, kept side by side.** Paper; a star map at night (deep sky and twinkling stars, a nebula
+   and a turning orbit under each island, glowing things, faint gold lines between islands, glass panels with gold
+   corners); a gala, a purple show at night (stage-lit purple sky with a small moon, four-point sparkles, a pink
+   wheel and a counter-turning ring of gold beads round each island, candy colours by legend order, a theatrical
+   italic serif); and moonlit, a light look after a lilac-and-plum outfit with roses (a pale lilac stage under a
+   great moon, sparkles in white, lilac and gold, ribbons drifting across, a moonlight pool ringed with turning gold
+   pearls under each island, glossy pearl things in plum, violet, rose and periwinkle, a plum zig-zag hem on the
+   panel, plum diamonds turning round a picked thing); and fanfare, a show after a violet-and-gold stage outfit (a
+   violet stage with no black, gold, pink and cyan spotlights sweeping from above, a checkered floor running back to
+   the horizon, bunting along the top, each island a round stage ringed with chasing marquee bulbs, candy-bright
+   lotto balls, white cards with speech-bubble rows, a ✦ after the title); and noir, black and white after a
+   black-and-white outfit with purple tulle (a black stage, one warm spotlight, a black-and-white checkered floor,
+   white and silver things, warm-white marquee bulbs, the four card suits turning round a picked thing, purple only
+   as an accent); and aeon, the god look (`heaven`: noir's black first under the sky of a god, one great eye in a
+   band of sky the fit keeps above the islands (`eyeSky`, a quarter of the canvas), its pupil a white star with
+   long rays that turns to the thing picked, else the one pointed at, else looks about, with a faint beam down to
+   the thing picked; its light in one soft cone with shafts; a glory of fine rays and a turning halo of beads,
+   crescents and stars, all kept inside the band; a blink every nine seconds, a falling star every ten; each
+   island a small heaven ringed with star-beads; crescents and stars turning round a picked thing). The gala,
+   moonlit, fanfare, noir and aeon fling confetti out of a thing when it is picked (noir's a quarter card suits,
+   aeon's stars, dots and crescents). Each look is tokens on `<html data-theme>` (names on the page read `--page-ink`, names on a
+   card `--ink`) plus a few canvas branches; a switch in the header picks one and the canvas fades across;
+   `viz --theme star|gala|moon|fanfare|noir|aeon` opens in another. Measured on the 1,677-note bank:
+   1,082 things, 2,740 links, 49 islands, 1.4 MB; 60 frames a second in every look on a laptop's GPU; 0 page errors
+   and no stray black in any look, headless (`tests/kg_check.js`).
+5. **Scale.** `demo/knowledge-graph/make_big.py` makes a graph shaped like a big memory (projects of every size, a
+   shared middle with hubs, ten families). At 20,000 things and 45,000 links (9.6 MB) the page answers in 0.44 s
+   (its longest task 0.28 s), every island has settled by 1.8 s and bloomed by 3.2 s, and it holds 60 frames a second
+   in every look on a laptop's GPU: at rest, zooming, zoomed deep among the names, dragging, with the most linked
+   thing (431 links) chosen. 31,700 and 60,000 links settle by 1.7 and 2.0 s; without groups, Louvain finds 80
+   islands in 1 s of Python. One d3 simulation of every thing took 23 s with the page frozen; the 1,082-thing bank
+   now opens in 133 ms instead of 768. Without a GPU (a remote desktop) the canvas is drawn on the CPU: past 6,000
+   links they are laid plainly instead of adding light (the same on a dark page), and wherever WebGL names a software
+   renderer they stay hairlines, as a line over one device pixel wide stalls a CPU canvas for most of a second;
+   there it runs at about 40 frames a second at a pixel ratio of 1. CI builds the 20,000-thing graph and checks that
+   it answers, settles, finds, drags and errs nowhere (`tests/kg_scale.js`).
+
 ---
 
 ### 6. Tests
 
 ```bash
-python3 tests/acceptance.py            # A1–A20, A24, A25–A37 with the fake dreamer, about 25 s
+python3 tests/acceptance.py            # 46 checks, A1–A20, A24, A25–A49, with the fake dreamer, about 30 s
+python3 tests/e2e.py                   # one run on both read paths: dream, ask, a file gone by hand, drop a note, the end of a line, a folder, absorb a base
+python3 tests/retrieval_gate.py bank   # the model-free numbers with floors (README Results); `software` for the second fixture
+python3 tests/kg_tags.py               # the knowledge graph's tag columns through graph_page.py: CSV, JSON, parents, --colour
+MEMORY_STORE_URL=postgresql://… python3 tests/store_parity.py postgres --bank   # needs psycopg: the PostgreSQL store (ADR-001)
 python3 tests/acceptance.py A6 A24     # some
 python3 tests/real_model.py            # Haiku on the fixture vs tests/truth.py (costs a few cents)
 ```
@@ -1257,6 +2060,7 @@ python3 eval/retrieval.py <W>/memory eval/questions/bank-*.jsonl        # gold-n
 python3 eval/retrieval.py <W>/memory eval/questions/bank-*.jsonl --must # superseded gold notes count as history
 MEMORY_WIDE=100 python3 eval/retrieval.py <W>/memory eval/questions/bank-*.jsonl   # force big-memory routing
 python3 eval/adversarial.py <W>/memory eval/questions/bank-*.jsonl --index-world <real-indexed world> --show
+python3 eval/stability.py <W>/memory   # the same answer under 3 hash seeds, 2 file orders, no grep, alone and in company: all zeros
 ```
 Expect 0.937 / 0.980 at 1,677 notes on the fake-indexed world (0.895 / 0.972 before the lineage one-liners;
 0.946 / 0.978 on a real Haiku index, 0.938 / 0.979 with `MEMORY_NO_INDEX=1`). `adversarial.py` measures the sets
@@ -1334,18 +2138,22 @@ which applicable notes each plan follows by content, and which it contradicts.
 
 ### 8. Results to expect
 
+On the shipped code unless a cell says otherwise (README "Results" has the same numbers with their sources).
+
 | measure | 30 notes | 1,677 | 168,141 |
 |---|---|---|---|
-| retrieval: gold notes / numbers | — | 0.882 / 0.970 | 0.854 / 0.950 |
-| `ask`, 10 questions | < 1 s | 0.5 s | 2.3 s |
-| agent cost vs grep | 0.93× | 0.47× (phase G, real index, n = 3 batches per arm: tool calls 0.30×, tokens 0.29×, cost units 0.61×, time 0.75×, accuracy tied 23/7/0) | 0.41× |
-| $ per new note (Haiku) | 0.0013 (60-note world) | 0.0020 | 0.0015–0.0019 |
+| retrieval: gold notes / numbers | 1.00 / 1.00 (the software fixture, 30 questions) | 0.939 / 0.979 with no index, 0.941 / 0.978 with the index (326 questions; both gated in CI) | 0.854 / 0.950 (round 4, earlier code, not re-run) |
+| `ask`, 10 questions | < 1 s | 0.5 s | 2.3 s (round 4) |
+| agent cost vs grep | 0.93× (round 2, earlier code) | 0.61× cost units (phase G, real index, n = 3 batches per arm: tool calls 0.30×, tokens 0.29×, time 0.75×, accuracy tied 23/7/0); 0.47× in round 2 on earlier code | 0.41× (round 4, earlier code) |
+| $ per new note (Haiku) | 0.0013 (60-note world) | 0.0016 (phase I: the whole bank for $2.69; 0.0020 before the cached prefix) | 0.0015–0.0019 |
 | dream, nothing new | — | 0.7 s | 3 s |
 | dream, 30 new notes (with Haiku) | — | — | 82 s, 4.8 GB |
-| viewer | 1 page | 2.9 MB | 2.4 MB overview + ~110 KB per area |
+| viewer | 1 page | 3.0 MB | 2.4 MB overview + ~110 KB per area |
+| the same answer on another run or machine | yes (A42) | yes: 1,149 questions, 0 differ (phase J, `eval/stability.py`) | not re-run |
 
-Taste retrieval (fresh tasks, recall of the gold notes): the person's preferences 0.93 when the task names them,
-0.57 when it names only their meeting or audience; house rules 0.42 (before the taste layer: 0.76 / 0.35 / 0.25).
+Taste retrieval (the holdout tasks, `eval/taste/score.py`, recall of the gold notes, no index): the person's
+preferences 0.95 when the task names them, 0.84 when it names only their meeting or audience; house rules 0.50
+(phase J). At the taste layer's first cut these were 0.93 / 0.57 / 0.42, and before it 0.76 / 0.35 / 0.25.
 
 ---
 
@@ -1364,6 +2172,7 @@ Taste retrieval (fresh tasks, recall of the gold notes): the person's preference
 | a review redrew 5,624 pages | page fingerprint included the vocabulary and hub spellings | fingerprint area notes, lineage, entity ids, relations |
 | KNOWN prompt prep took days at 168k | a full entity sort per note | one sort per wave (`Known`) |
 | taste missed unless the person was named | grep on task words; project notes outranked preferences | taste block scored inside the general areas, whole person, artifact rules |
+| the same question printed other notes on another run or machine | float sums added in a set's order; ties left to the order grep listed the files in; a task reading lines its neighbours matched; a headline tie going to the newer file; the no-grep matcher returning the registries | exact sums (`math.fsum`), every sort ends on the path, a task reads its own lines, headline ties go to the path, the matcher skips the registries (A42, `eval/stability.py`) |
 | dreamer could not list files | no Glob tool in that CLI | `pending/TODO.md` lists the prompts |
 | viewer checks failed | dangling playwright symlink | `npm i -g playwright && npx playwright install chromium` |
 
@@ -1383,7 +2192,7 @@ Taste retrieval (fresh tasks, recall of the gold notes): the person's preference
 
 ## Appendix D — prompts, seeds and tuned tables, verbatim from `memory.py`
 
-_Part 8 · extracted at commit 5fd63eb by importing the script. The dreamer's two prompts, the seed vocabulary (`EDGES.md`), the packs for other domains, the headers of the user-owned files, and every tuned number with its name. A rebuild reproduces these exactly; the measurements in RESULTS.md set them._
+_Part 8 · extracted at commit 680dbfe by importing the script. The dreamer's two prompts, the seed vocabulary (`EDGES.md`), the packs for other domains, the headers of the user-owned files, and every tuned number with its name. A rebuild reproduces these exactly; the measurements in RESULTS.md set them._
 
 ### D.1 `EXTRACT` — the per-note prompt: fixed guidance, then `KINDS:`, `TYPES:`, `EDGES:` and `KNOWN:` from the registries (the static part is cached), then `NOTE`
 
@@ -1394,7 +2203,9 @@ Index this memory note for retrieval. Reply with JSON only:
                "as": ["text copied verbatim from the note"]}],
  "relations": [{"s": "entity id", "type": "an EDGES type or alias, or other", "label": "the note's own verb, 1-3 words",
                 "o": "entity id", "quote": "short text copied verbatim from the note that states it"}],
- "refs": ["ids or paths of other notes the text explicitly points to"]}
+ "refs": ["ids or paths of other notes the text explicitly points to"],
+ "built_on": [{"what": "its id", "quote": "words copied verbatim from the note that say so"}],
+ "replaces": [{"what": "its id", "quote": "words copied verbatim from the note that say so"}]{tags_key}}
 Entities are things someone would look up across notes; TYPES says which. Not numbers, dates, files,
 notebooks or note ids (those go in refs). Type each with a TYPES type or one of its aliases; if none fits
 a real thing, type is other and the label says what it is (a word that becomes common is offered as a type).
@@ -1403,13 +2214,25 @@ hyphens; a table keeps its dots (cards.txn_daily).
 Relations: only ones the note states, read "s <type> o". Use an EDGES type or one of its aliases
 (aliases marked ~ read in reverse) and always give the label. If no type fits a real link between two
 things, type is other: the label is kept and shown, and becomes a type once it is common.
+built_on and replaces are about this note itself, the document. built_on: one item for each note or thing it says it
+builds on, starts from, takes as an input or a basis, or follows from; a sentence that names three ("Builds on A, B
+and the C dataset") gives three items with the same quote. replaces: only what this note, or the thing it is named
+after, itself replaces or retires ("Replaces X."); that one thing replaced another ("v3 replaces v2", in a note that
+is neither) is a relation and not this, and what replaced this note ("Superseded by X", "Replaced by X") is the
+opposite of it: leave that out. `what` is the file name of the note meant, without .md, whenever FOLDER
+lists it, however the text words it ("the dispositions dataset" is the note about that dataset); else its id in
+KNOWN, or the id you gave it under entities; and when none of these names it, the words the note uses for it. An
+item is never left out because the note it means cannot be named: a later reading places it.
+{tags_rule}A note no kind fits: other: <word>.
 KINDS: {kinds}
 TYPES:
 {types}
 EDGES:
 {edges}
-KNOWN:
+{tags}KNOWN:
 {known}
+FOLDER (the notes of this folder, file name: first line):
+{folder}
 NOTE {path}:
 {text}
 ```
@@ -1421,21 +2244,34 @@ You keep the vocabulary of a memory of work notes.
 RELATION TYPES, read "X <type> Y" ({n} of {budget} slots used):
 {edges}
 LABELS the indexer used that fit no type, each over the bar of {u} uses in {nn} notes across {a} areas
-(uses, notes, areas; up to 3 examples "X — Y: quote"):
+(uses, notes, areas and which; up to 3 examples "X — Y: quote"):
 {proposals}
-ENTITY PAIRS that may name the same thing (id, type, surface forms, one context line each):
+ENTITY PAIRS that may name the same thing (each side: id, type, how the notes write it, what its own note says it is,
+what it is linked to, a line that mentions it; then what the two are both linked to):
 {pairs}
 LIVE NOTES of one kind in one area that may disagree (path · "title" «first line»; neither supersedes the other):
 {conflicts}
 THING TYPES, read "X is a <type>" ({tn} of {tbudget} slots used):
 {types}
-TYPE WORDS the indexer used for things that fit no type, each over the bar (uses, notes, areas; up to 3 examples "id: as written"):
+TYPE WORDS the indexer used for things that fit no type, each over the bar (uses, notes, areas and which; up to 3 examples "id: as written"):
 {etypes}
+NOTE KINDS, what a note is ({kn} of {kbudget} slots used):
+{kinds}
+KIND WORDS the indexer gave notes that fit no kind, each over the bar (uses, notes, areas and which; up to 3 example notes):
+{kwords}
+TAGS, themes that notes share ({gn} of {gbudget} slots used):
+{tags}
+TAG WORDS that notes or their indexer used and no tag covers, each over the bar (uses, notes, areas and which; up to 3
+example notes):
+{gwords}
 Reply with JSON only:
 {"types": {"<label>": "alias T" | "alias ~T" | "new: <one line: what the link means and how it differs from the closest type>" | "label" | "drop"},
  "entities": {"<a> / <b>": "same" | "different"},
  "conflicts": {"<a> / <b>": "<a> supersedes <b>" | "<b> supersedes <a>" | "compatible" | "unsure"},
- "etypes": {"<word>": "alias T" | "new: <one line: what the thing is and how it differs from the closest type> | family: <a listed family or the word itself>" | "label" | "drop"}}
+ "etypes": {"<word>": "alias T" | "new: <one line: what the thing is and how it differs from the closest type> | family: <a listed family or the word itself>" | "label" | "drop"},
+ "kinds": {"<word>": "alias K" | "new: <one line: what such a note is and how it differs from the closest kind> | family: <a listed kind or the word itself>" | "label" | "drop"},
+ "tags": {"<word>": "alias T" | "new: <one line: the theme, and how it differs from the closest tag> | family: <a listed tag or the word itself>" | "label" | "drop"}}
+Every word, in every list, by the same rule: decide by what it means and how the examples use it, never by how it is spelled.
 Map a label onto T when it names the same link as T, as a synonym ("alias T") or read in reverse
 ("alias ~T"). Answer "new: …" only for a link between two things that no listed type expresses and that
 the notes will keep using; name the closest type and the difference. Answer "label" to keep it as a plain
@@ -1443,7 +2279,15 @@ label. Drop only what links notes rather than things (answers, led-to, basis-for
 (asked-by, raised-by). When unsure between alias and new, alias; when unsure between new and drop, label.
 A type word: "alias T" when it is a kind of T; "new: …" only for a kind of thing people will keep looking up
 across notes; "label" to keep the word; "drop" for what is not a thing (a number, a file, a date).
-If unsure whether two entities are the same thing, answer different. Versions (v2, v3) are different.
+A kind word: "alias K" when such notes are K notes; "new: …" only for a kind of note people will keep writing;
+"label" to keep the word; "drop" for what is not a kind of note (a topic, a status).
+A tag word: "alias T" when it names the theme T names; "new: …" only for a theme that notes across the memory share
+and that their folders, kinds and things do not already say; "label" to keep the word; "drop" for what is not a
+theme (a status, a date, a person) or what the areas it is used in are about (a word for the subject of the one
+folder it is used in says what the folder says).
+Two entities are the same only when the evidence agrees: the same kind of thing, described alike, linked to the same
+things by the same relations; a shared word in their names is not evidence. If unsure, answer different. Versions (v2,
+v3) are different.
 Two notes: the newer one supersedes the older when it decides or states the same thing differently (a new
 threshold, a newer version as the current one); they are compatible when they are about different things or
 one builds on the other; otherwise unsure. Never invent paths: copy them from the pair.
@@ -1458,31 +2302,38 @@ one builds on the other; otherwise unsure. Never invent paths: copy them from th
 # (proposed <date>) is demoted back to a label if it is still under the bar after the probation. Edit freely: a
 # hand-written line is permanent and relabels everything at the next merge (0 calls). Optional: pack: software, research, ops.
 # Note-to-note links (from:, supersedes:, refs) are lineage, not relations.
+# `walk:` lists the words of a question that make `ask` follow that type from a thing the question names: `*` stands
+# for any letters, `(a/b)` for either, and a word marked `~` asks for the link read the other way ("what uses X").
+# `hops: 2` marks a type whose links chain: an input of an input is an input. A line without them takes the seed's.
 promote: 5 uses, 5 notes, 2 areas
 budget: 24
 probation: 60 days
-- uses: X needs Y as an input (model uses feature; feature uses table) | aka: depends-on, consumes, built-on, built-from, derived-from, based-on, sourced-from, requires, reads, reads-from, joined-to, ~feeds, ~input-to, ~used-by, ~used-for, ~used-in
-- produces: X creates or writes Y (job produces table; model produces scores) | aka: writes, writes-to, creates, outputs, generates, ~generated-by, ~produced-by, ~output-of
-- part-of: X is a component of Y (column part-of table; feature part-of feature-set) | aka: member-of, column-of, subset-of, stored-in, ~contains, ~has, ~includes
-- trained-on: model X was fit on dataset Y | aka: fit-on, fitted-on, trained-with | shape: model → dataset
-- evaluated-on: X was measured on dataset or segment Y | aka: tested-on, validated-on, measured-on, scored-on, backtested-on | shape: * → dataset
-- measured-by: X is judged by metric Y | aka: reports, reports-metric, has-metric, measures, measured-in, scored-by, optimizes, optimises, targets, ~metric-of | shape: * → metric
-- replaces: X is the newer version of Y | aka: supersedes, retires, ~replaced-by, ~superseded-by | shape: same
-- owned-by: X is maintained or decided by person or team Y | aka: maintained-by, managed-by, run-by, approved-by, decided-by, set-by, signed-off-by, agreed-by, ~owns, ~maintains | shape: * → party
+- uses: X needs Y as an input (model uses feature; feature uses table) | walk: use, uses, using, used by, depend*, input, inputs, feed, feeds, read, reads, built on, built from, based on, source, sources, feature, features, ~(what/which/who) (use/uses/depend/depends/read/reads/consume/consumes/feed/feeds/relies), ~used by, ~downstream, ~dependent, ~dependents | hops: 2 | aka: depends-on, consumes, built-on, built-from, derived-from, based-on, sourced-from, requires, reads, reads-from, joined-to, ~feeds, ~input-to, ~used-by, ~used-for, ~used-in
+- produces: X creates or writes Y (job produces table; model produces scores) | walk: produce, produces, output, outputs, write, writes, generat* | aka: writes, writes-to, creates, outputs, generates, ~generated-by, ~produced-by, ~output-of
+- part-of: X is a component of Y (column part-of table; feature part-of feature-set) | walk: part of, component, components, member, members, column, columns, contain, contains | hops: 2 | aka: member-of, column-of, subset-of, stored-in, ~contains, ~has, ~includes
+- trained-on: model X was fit on dataset Y | walk: train*, fit on, fitted on | hops: 2 | aka: fit-on, fitted-on, trained-with | shape: model → dataset
+- evaluated-on: X was measured on dataset or segment Y | walk: evaluat*, tested on, validat*, holdout, holdouts, backtest*, scored on | aka: tested-on, validated-on, measured-on, scored-on, backtested-on | shape: * → dataset
+- measured-by: X is judged by metric Y | walk: metric, metrics, measured by, auc, recall, precision, mape, f1, score, scores, scored | aka: reports, reports-metric, has-metric, measures, measured-in, scored-by, optimizes, optimises, targets, ~metric-of | shape: * → metric
+- replaces: X is the newer version of Y | walk: replac*, supersed*, version, versions, predecessor, successor, newer, older, retire, retired | aka: supersedes, retires, ~replaced-by, ~superseded-by | shape: same
+- owned-by: X is maintained or decided by person or team Y | walk: own, owns, owner*, owned, maintain*, responsible, team, teams | aka: maintained-by, managed-by, run-by, approved-by, decided-by, set-by, signed-off-by, agreed-by, ~owns, ~maintains | shape: * → party
 drop: related-to, associated-with, about, mentions, relates-to, answers, answered-by, basis-for, evidence-for, led-to, leads-to, motivates, motivated-by, informs, follows, confirms, explains, supports, overturned-by
 ```
 
 ### D.3b `KINDS_SEED` — `memory/KINDS.md` as first written (kinds of note: prefix, area, family, role, digest, conflicts, answers)
 
 ```markdown
-# KINDS — kinds of note. A note's kind is its frontmatter `type:`, else the kind whose prefix starts its filename
-# (`exp-014` → experiment; `…-vN` is a model), else the kind of its area (`prefs/` → preference), else note. One line per
+# KINDS — kinds of note. A note's kind is its frontmatter `type:`, else the kind of its area (`prefs/` → preference), else
+# the kind whose prefix starts its filename (`exp-014` → experiment; `…-vN` is a model), else note. One line per
 # kind: `- kind: definition | prefix: a, b | area: x, y | family: parent | role: R | digest: current | conflicts: yes
-# | answers: yes | not: what it is not`. role ∈ question, evidence, state, rule, reference, log; project work is question,
-# evidence and state. `answers: yes` kinds answer a question they are built on; `digest: current` kinds head the digest;
-# `conflicts: yes` kinds are compared for disagreement (a child kind counts as its family). `general:` names the areas
-# that span projects.
-# Edit freely: a hand-written line is permanent (0 model calls); `pack: research, ops` adds a domain's kinds.
+# | answers: yes | replaces: kinds | not: what it is not`. role ∈ question, evidence, state, rule, reference, log; project
+# work is question, evidence and state. `answers: yes` kinds answer a question they are built on; `digest: current` kinds
+# head the digest; `conflicts: yes` kinds are compared for disagreement (a child kind counts as its family). A note that
+# a keeper reads as replacing another replaces one of its own family, or of a kind (or family) named after `replaces:`.
+# `general:` names the areas that span projects. Constrained open, like EDGES.md: a keeper gives one of these kinds or
+# an alias (`aka:`); a note that is none of them counts as note and keeps the keeper's word, and once the word is over
+# the bar (`promote:`, by default 5 uses, 5 notes, 2 areas; `budget: 40`) the review may make it a kind, marked
+# (proposed <date>), which takes its family's role. Edit freely: a hand-written line is permanent (0 model calls);
+# `pack: research, ops` adds a domain's kinds.
 # The seed covers data, analytics, software and finance work.
 general: prefs, reporting, glossary, corrections, howto, qa, people, log
 - question: something asked and not yet settled | prefix: q | role: question
@@ -1498,10 +2349,14 @@ general: prefs, reporting, glossary, corrections, howto, qa, people, log
 - model: a trained or rule-based model, scorecard or forecast, one version per note | prefix: model | role: state | digest: current | conflicts: yes
 - metric: how something is measured | prefix: metric | family: term | role: state
 - report: a recurring report, dashboard or deliverable, and its rules | prefix: rpt, report | role: reference
+- component: a service, module, library or system and what it does, one per note | prefix: svc, mod, lib, sys | role: state
+- design: an architecture or design decision, with the options weighed | prefix: adr, design | family: decision | role: state | digest: current | conflicts: yes | answers: yes
+- bug: a defect observed, its cause and its fix | prefix: bug, fix | family: finding | role: evidence
+- release: a shipped version or deployment, when and what changed | prefix: rel, release | role: state
 - term: a defined word or concept | prefix: term | area: glossary | role: reference
 - preference: how a named person wants things done | prefix: pref | area: prefs | family: rule | role: rule
 - rule: a standing rule or procedure for the work | prefix: rule | area: reporting, howto | role: rule
-- correction: a past mistake and the rule that prevents it | area: corrections | family: rule | role: rule
+- correction: a past mistake and the rule that prevents it | area: corrections | family: rule | role: rule | replaces: term
 - log: a dated scratch line | area: log | role: log
 - note: anything else | role: reference
 ```
@@ -1513,8 +2368,10 @@ general: prefs, reporting, glossary, corrections, howto, qa, people, log
 # thing with one of these or an alias; a thing of any other type keeps the dreamer's word, shown as other/<word>; a word
 # becomes a type only over the bar, through the review, within the budget; a (proposed <date>) type still under the bar
 # after the probation goes back to a word. `family:` groups types for the viewer and the shape check (C12); `drop:`
-# names words that are never things (grep finds files and numbers). Edit freely: a hand-written line is permanent
-# (0 model calls); `pack: research, ops` adds a domain's types. The seed covers data, analytics, software and finance.
+# names words that are never things (grep finds files and numbers), `drop-names:` names that are never things whatever
+# their type (`*` stands for anything; a base about code deletes what it wants kept). Edit freely: a hand-written line
+# is permanent (0 model calls); `pack: research, ops` adds a domain's types. The seed covers data, analytics, software
+# and finance.
 promote: 5 uses, 5 notes, 2 areas
 budget: 40
 probation: 60 days
@@ -1542,7 +2399,11 @@ probation: 60 days
 - policy: a policy, limit, regulation or control that constrains the work | aka: regulation, limit, control, standard, mandate | family: rule
 - scenario: a stress, forecast or planning scenario | aka: stress test, case, what-if
 - desk: a trading desk, business unit or department | aka: business unit, department, division, unit | family: party
+- flag: a feature flag, configuration setting or option | aka: feature flag, setting, config, option | family: system
+- test: a test suite, test case or benchmark named as a thing | aka: suite, test case, benchmark | family: system
+- issue: a ticket, issue or pull request named as a thing | aka: ticket, pr, pull request, bug report, merge request | family: document
 drop: number, date, file, notebook, note, line, page, link
+drop-names: *.py, *.sql, *.ipynb, *.csv, *.parquet, *.json, *.md, *notebook*, nb-*, *-script
 ```
 
 ### D.4 `PACKS`, `KIND_PACKS`, `TYPE_PACKS` — the lines a `pack: software|research|ops` adds to each registry
@@ -1596,6 +2457,16 @@ drop: number, date, file, notebook, note, line, page, link
   "metric": "metric",
   "rpt": "report",
   "report": "report",
+  "svc": "component",
+  "mod": "component",
+  "lib": "component",
+  "sys": "component",
+  "adr": "design",
+  "design": "design",
+  "bug": "bug",
+  "fix": "bug",
+  "rel": "release",
+  "release": "release",
   "term": "term",
   "pref": "preference",
   "rule": "rule"
@@ -1615,9 +2486,12 @@ drop: number, date, file, notebook, note, line, page, link
   "reference": "note"
  },
  "KINDS": [
+  "bug",
+  "component",
   "correction",
   "dataset",
   "decision",
+  "design",
   "experiment",
   "feature",
   "finding",
@@ -1629,6 +2503,7 @@ drop: number, date, file, notebook, note, line, page, link
   "plan",
   "preference",
   "question",
+  "release",
   "report",
   "requirement",
   "risk",
@@ -1649,6 +2524,10 @@ drop: number, date, file, notebook, note, line, page, link
   "model",
   "metric",
   "report",
+  "component",
+  "design",
+  "bug",
+  "release",
   "term",
   "preference",
   "rule",
@@ -1660,6 +2539,8 @@ drop: number, date, file, notebook, note, line, page, link
   "experiment": "finding",
   "incident": "finding",
   "metric": "term",
+  "design": "decision",
+  "bug": "finding",
   "preference": "rule",
   "correction": "rule"
  },
@@ -1677,7 +2558,10 @@ drop: number, date, file, notebook, note, line, page, link
   "release": "system",
   "counterparty": "party",
   "policy": "rule",
-  "desk": "party"
+  "desk": "party",
+  "flag": "system",
+  "test": "system",
+  "issue": "document"
  },
  "SHAPES": {
   "trained-on": [
@@ -1703,21 +2587,27 @@ drop: number, date, file, notebook, note, line, page, link
  },
  "CONFLICT_KINDS": [
   "decision",
+  "design",
   "finding",
   "model"
  ],
  "DIGEST_KINDS": [
   "decision",
+  "design",
   "model",
   "plan"
  ],
  "ANSWER_KINDS": [
   "decision",
+  "design",
   "finding"
  ],
  "WORK": [
+  "bug",
+  "component",
   "dataset",
   "decision",
+  "design",
   "experiment",
   "feature",
   "finding",
@@ -1726,6 +2616,7 @@ drop: number, date, file, notebook, note, line, page, link
   "model",
   "plan",
   "question",
+  "release",
   "requirement",
   "risk"
  ],
@@ -1743,6 +2634,10 @@ drop: number, date, file, notebook, note, line, page, link
   "model": "state",
   "metric": "state",
   "report": "reference",
+  "component": "state",
+  "design": "state",
+  "bug": "evidence",
+  "release": "state",
   "term": "reference",
   "preference": "rule",
   "rule": "rule",
@@ -1795,7 +2690,12 @@ drop: number, date, file, notebook, note, line, page, link
   "route_near": 0.9,
   "route_areas": 8,
   "route_floor": 0.6,
-  "lineage_lines": 4
+  "lineage_lines": 4,
+  "other_notes": 3,
+  "other_floor": 0.8,
+  "relation_lines": 8,
+  "relation_mode": "inputs",
+  "relation_hops": 2
  },
  "PROMOTE": [
   5,
@@ -1837,7 +2737,8 @@ _Part 9 · the shapes `eval/` reads and writes, so a rebuilt eval can be compare
   a `Sources:` line and `Tool calls for this question: n`; last lines `Total tool calls in this task: n` and
   `Minutes spent: n`.
 - **Judge** (`eval/judge.py <batch> <answers.md>` → `eval/agent/judge-<cell>-<arm>-<batch>.json`):
-  `{"<answers.md>": {"correct": n, "partial": n, "wrong": n, "verdicts": {"Q1": {"v": "correct|partial|wrong", "why": "…"}}}}`.
+  `{"<answers.md>": {"correct": n, "partial": n, "wrong": n, "verdicts": {"Q1": {"v": "correct|partial|wrong", "why": "…"}}}}`,
+  keyed by the answers file's name, never its path.
 - **Usage** (`eval/a21/extract.py <out_dir> name=<transcript.jsonl>` → one line in `eval/agent/usage-<cell>.jsonl`):
   `{"run", "tool_calls", "requests", "input", "cache_read", "cache_write", "output", "total"}`; cost units weight
   fresh input 1, cache read 0.1, cache write 1.25, output 5.
