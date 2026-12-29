@@ -111,6 +111,7 @@ skills/memory-dream/
   SKILL.md                     what the agent reads (41 lines): read, write, end of session
   scripts/memory.py            ask · dream · viz · check · log  (stdlib, ~1,900 lines)
   assets/viz.html              viewer template (html-lite habits; normal, overview and area modes)
+  assets/TAHOEUI-LICENSE.md    MIT notice for the design values the template copies from Tahoe UI
   agents/memory-dreamer.md     Haiku subagent for file mode
 .specs/memory-dream/           build-spec.md (v0.4 spec), RUNBOOK.md, RESULTS.md (rounds 1–4)
 tests/
@@ -317,12 +318,14 @@ graph against the contract, `memory.py check` prints the result first, and A38 e
 Self-contained HTML (no network), written for a person who knows nothing about how the memory works: plain words
 everywhere (no file names, ids or codes on the surface — `gbm-model-exp233` reads "GBM Model Exp233",
 `evaluated-on` reads "evaluated on", dates are spelt out; raw forms stay in tooltips),
-a white page, one black at four strengths for text (.95 .80 .70 .60) and four for rules (.95 .44 .34 .16), one
-blue (`#7297C5`, text twin `#446EA6`, a 16% wash) for what is selected and the lit path, eight series colours for
-the families (navy, blue, magenta, teal, orange, purple, red, ochre; shapes carry identity as well), status colours
-for status only, spacing on 8, a 3px ink rule opening every module, square corners, no shadow at rest, system faces
-only (a serif for the page title and the picked note's title). The values are measured from a bank's public site;
-nothing of its fonts, icons, marks, wording or markup is used. What is picked pops (no ring) and its lines light up
+the design layer of Tahoe UI (github.com/bravohenry/tahoeui 0.1.4, MIT, notice in `assets/TAHOEUI-LICENSE.md`)
+without its components, which need React and Tailwind: its light-theme values are copied into `:root` and the page's
+own names point at them. A grey page (`#ededed`), white cards (12px corners, a hairline ring and a short shadow),
+ink text (`#171717`, secondary `#5c5c5c`), controls with 8px corners whose hover and press are a neutral tint, one
+accent (lake `#8fe9ff`) used as a light — washes, the checked box, the one primary button — and its deeper shade
+(`#0095be`) where a line must carry it (the lit path, replaces). Eight series colours for the families (navy, blue,
+magenta, teal, orange, purple, red, ochre; shapes carry identity as well), status colours for status only, no
+uppercase labels, the reader's own faces only (Switzer if installed, else the system's). What is picked pops (no ring) and its lines light up
 in the blue with arrowheads and a slow flow toward the newer note. The Selected panel keeps a trail:
 Back and Forward through everything looked at (Alt+← / Alt+→).
 Data lives in `<script type="application/json" id="data-graph">` (notes with their full text, entities with
@@ -342,7 +345,7 @@ when the page opens (tab order Timeline · Map · Connections; `#view=map` and `
   sized by mentions, dashed when a newer version replaces them; arrows are the relations the notes state, current
   by default (at least one evidence note live; "include history" adds the rest), solid for uses/part-of/owned-by,
   dashed for replaces, dotted for trained/evaluated/measured, faint for labels outside the vocabulary. The layout
-  is columns, deterministic: one zone per family (white and light grey by turns, the picked family's on a blue
+  is columns, deterministic: one zone per family (white and light grey by turns, the picked family's on a lake
   wash, each named in a strip above the pane), in the order that puts linked families side by side (every order of
   up to eight families is tried); inside a zone the most connected things stand in the right-hand lane, named,
   the rest in up to three lanes to its left (48 per lane); six sweeps then level each thing with the mean height of
@@ -359,11 +362,11 @@ when the page opens (tab order Timeline · Map · Connections; `#view=map` and `
   reading of the same things, built for trust rather than structure, after a public ontology viewer whose idea is
   borrowed (not its look): **the flow** — three columns under "1 · a person writes": *The notes* (how many, how
   many current, how many the assistant read), *What they become* (stated links a note itself declares — built on,
-  replaces — tagged STATED; facts the assistant read out of current notes, tagged QUOTES ITS LINE; older facts
+  replaces — tagged Stated; facts the assistant read out of current notes, tagged Quotes its line; older facts
   that rest only on replaced notes; things named, and how many have a note of their own), *Who checks it* (pairs
-  that may disagree, tagged REVIEWER; links flagged by the house rules, tagged RULES; open questions — question
-  notes nothing was built on — tagged OPEN; and "You", linking to Worth checking). Each row carries a status swatch
-  in the functional colours: ink for written and stated, blue for extracted, grey for older, red for disputed,
+  that may disagree, tagged Reviewer; links flagged by the house rules, tagged Rules; open questions — question
+  notes nothing was built on — tagged Open; and "You", linking to Worth checking). Each row carries a status swatch
+  in the functional colours: ink for written and stated, lake for extracted, grey for older, red for disputed,
   amber for open, green when a check passes. Picking a note rewrites the flow for that note (its stated links,
   its facts with their line numbers, the things it names, whether a current note clashes with it, whether it
   passes the rules, whether it is an open or answered question); picking a thing rewrites it for the thing (facts
@@ -385,10 +388,10 @@ when the page opens (tab order Timeline · Map · Connections; `#view=map` and `
   not in the panel. The things the note mentions are marked in the text itself, not listed: after rendering, the
   text nodes are merged and every surface form the index knows for each mentioned thing (its id, its plain words,
   the aliases seen; longest first, whole words, any case; code, links and chips already placed are skipped) becomes
-  a square chip with the family's colour in its corner, which opens the thing; a token that is both a thing and a
+  a chip with the family's colour in its corner, which opens the thing; a token that is both a thing and a
   note is the thing. Anything the index says is mentioned but the text did not yield (typically a mention in the
   title) is named once in an "Also about" line under the text, so nothing is missed. The one action, "Something
-  wrong?", sits at the right of the box in ink. Then what the assistant took from it (five facts, then "Show N
+  wrong?", sits at the right of the box as the page's one primary button. Then what the assistant took from it (five facts, then "Show N
   more"), what it may disagree with, and what is worth a look. There is no technical block: the raw `▸ path · kind
   · date` header and the numbered lines that `ask` prints stay off the page. For an entity: how it is written, headline and
   home note, typed relations, labels, every note that mentions it. For an area: counts by kind, superseded → current

@@ -414,19 +414,20 @@ _Part 3 of 9 · online-build-bundle.md — phases P6–P8_
   the surface: a `human(id)` that splits on `- _ .`, upper-cases tokens of ≤ 3 letters and known acronyms, keeps
   `v3` and `2025Q4`, capitalises the rest (`gbm-model-exp233` → "GBM Model Exp233"); kinds and link types read
   "Finding", "evaluated on"; dates read "30 Oct 2026"; raw ids live only in `title` tooltips. Tokens on `:root`,
-  nothing else names a colour: a white page; one black at four strengths for text — `.95 .80 .70 .60` — and four
-  for rules — `.95 .44 .34 .16` (`rgba(0,0,0,a)`, so ink sits right on any tint); one blue `#7297c5` with its text
-  twin `#446ea6` and a 16% wash, used only for what is selected and the lit path; status colours for status only
-  (positive `#398025` on `#e9f4e6`, negative `#c2170a` on `#fbeeed`, warning `#b2570d` on `#fdf3ad`, shown as a
-  tint under a 3px rule of that colour); and the families in series order — finding/metric navy `#092c61`, model
+  nothing else names a colour; the values are Tahoe UI's light theme (github.com/bravohenry/tahoeui 0.1.4, MIT —
+  ship its notice), without its React components: a grey page `#ededed`, white cards, a sunken grey `#f4f4f4`; ink
+  `#171717` with secondary text `#5c5c5c` and hairlines at 12% ink; hover, press and quiet fills as black at 4%, 7%
+  and 8%; one accent, lake `#8fe9ff`, used as a light (washes, the checked box, the one primary button) and never as
+  a line — where a line must carry it (the lit path, replaces) its deeper shade `#0095be`, and `#05405a` for text on
+  it; status colours for status only (positive `#2f7a1f` on `#e9f4e6`, negative `#c42b2b` on `#fef2f2`, warning
+  `#a34a07` on `#fef3d9`); and the families in series order — finding/metric navy `#092c61`, model
   blue `#7297c5`, rule/party magenta `#a6428c`, dataset teal `#159788`, decision/system orange `#e0731a`, feature
   purple `#7537ad`, term ochre `#bd8c00`, question and other greys `#8d8f91` / `#a2a4a6` (the 5th and 8th nearly
-  merge under deuteranopia, so shapes carry identity as well). Square corners (`* { border-radius: 0 }`), no shadow
-  at rest (an overlay such as the search results may carry `0 4px 24px rgba(0,0,0,.12)`), spacing on 8, system
-  faces only (`"Helvetica Neue", Helvetica, Arial` for everything; `Georgia` for the page title and a picked note's
-  title; no web fonts, no icon set, no brand mark or wording of any kind). Every module opens with a 3px ink rule;
-  view tabs are plain words over a hairline with a 2px blue line under the open one; buttons and chips are square
-  1px ink outlines; lists use hairline rows. Shapes carry identity too: square decision/party, diamond finding/feature, triangle model, hexagon
+  merge under deuteranopia, so shapes carry identity as well). Cards have 12px corners, a hairline ring and a short shadow; controls
+  have 8px corners (`corner-shape: superellipse(1.4)` where the browser has it); text is 13px on 20, panel titles 16,
+  the page title 28; the reader's own faces only (`"Switzer", ui-sans-serif, system-ui`; no web fonts, no icon set,
+  no brand mark or wording of any kind); no uppercase labels. View tabs are plain words, the open one on a neutral
+  tint; buttons are a tint or a hairline ring, 28px high; lists use hairline rows. Shapes carry identity too: square decision/party, diamond finding/feature, triangle model, hexagon
   dataset, circle metric/term/question, wide rectangle tool. A child kind takes its family's shape with a lighter
   fill. Two legend rows (nodes, then lines), each entry a button that toggles an `off` class on what it names; an
   edge hides when either end is hidden. `prefers-reduced-motion` turns the animations off.
@@ -434,10 +435,10 @@ _Part 3 of 9 · online-build-bundle.md — phases P6–P8_
 - **P8a Timeline — do:**
   1. Rows: one per area (project areas first, general ones last and in italics), `ROW = 42` px; columns: x from the
      date, `LEFT = 170`, 34 px per month, width `max(720, …)`; a month grid (lines at 7% ink, January at 16%) with
-     uppercase labels every `ceil(months/18)`, and each year drawn once as a faint watermark (4.5% ink, 64 px,
+     labels every `ceil(months/18)`, and each year drawn once as a faint watermark (4.5% ink, 64 px,
      `aria-hidden`) behind the first rows. No line between rows: lanes are bands of colour, white and light grey
-     by turns for the project areas, a blue wash for the general ones, each zone headed by an uppercase label
-     (Projects, General) when both exist; the picked note's or area's lane takes a 12% blue wash; the lane-label
+     by turns for the project areas, a lake wash for the general ones, each zone headed by a label
+     (Projects, General) when both exist; the picked note's or area's lane takes a stronger one; the lane-label
      column repeats the band colour so it reads as part of the lane when the lanes scroll.
   2. Place each note at its date; when two notes of a row land within 11 px, nudge the later one into the next of 4
      sub-lanes (8 px apart). Draw order: grid, row lines, edges, nodes, labels — the labels in a last layer with a
@@ -476,7 +477,7 @@ _Part 3 of 9 · online-build-bundle.md — phases P6–P8_
      `SP = clamp(16, 36, (paneH−16)/(paneW−16) · W / tallest lane)` so the figure fills the pane's height; each lane
      centred vertically; then six barycentre sweeps (sort a lane by the mean y of each thing's neighbours, replace).
      Zones are rects from far above to far below the figure (white / light grey by turns), with a 28 px strip of
-     HTML labels above the pane positioned by the camera (`left = x·k + cam.x`, `width = w·k`, uppercase, ellipsis).
+     HTML labels above the pane positioned by the camera (`left = x·k + cam.x`, `width = w·k`, ellipsis).
      Curves: cubic between columns (`c = max(24, 0.4·|dx|)` in the travel direction), a quadratic bowing out to the
      left between two things of the same lane; the end shortened by the target's radius + 2.
   3. A camera, not a scrollbar: all layers under one `<g transform="translate(x y) scale(k)">`; `fitAll()` picks
@@ -492,7 +493,7 @@ _Part 3 of 9 · online-build-bundle.md — phases P6–P8_
   5. Legends hide a family's zone and name along with its things; "Include older versions" rebuilds with the
      relations stated only in superseded notes.
   6. Pick focus: dim beyond two hops (one hop for hubs with > 30 neighbours); the pick's curves and neighbours
-     `hot`, their names `keep`; the pick's zone and its name in the strip `picked` (blue wash, blue text); centre
+     `hot`, their names `keep`; the pick's zone and its name in the strip `picked` (lake wash, deep lake text); centre
      the camera on it (zoom 1.1) when zoomed out below 0.8, or when it is off screen. Hover lights a node's curves
      and names its neighbours. Legend rows: families (+ "Older version"); relation types (+ "Other links").
 - **P8b exit conditions:** (`node tests/viz_check.js <page>` runs all of them)
@@ -510,10 +511,10 @@ _Part 3 of 9 · online-build-bundle.md — phases P6–P8_
   statement is worth — in our own theme):
   1. The flow, three columns with arrows, each row a status swatch + a line + a small badge: *The notes* (written,
      current, read by the assistant; logs aside) → *What they become* (stated links = lineage edges other than
-     mentions, badge STATED; facts = relations with at least one live evidence note, badge QUOTES ITS LINE; older
+     mentions, badge Stated; facts = relations with at least one live evidence note, badge Quotes its line; older
      facts = the rest; things named, with how many have a home note) → *Who checks it* (conflict pairs, badge
-     REVIEWER; C12 + C1/C2 counts, badge RULES; open questions = question notes with no `from` edge pointing at
-     them, badge OPEN; "You" → Worth checking). Swatches: ink written/stated, blue extracted, grey older, red
+     Reviewer; C12 + C1/C2 counts, badge Rules; open questions = question notes with no `from` edge pointing at
+     them, badge Open; "You" → Worth checking). Swatches: ink written/stated, lake extracted, grey older, red
      disputed, amber open, green pass. On `dp:pick` rewrite it for the note (its lineage counts, its facts with
      line numbers, its things, its conflicts, its checks, open/answered if a question) or the thing (facts in
      current notes, older facts, its spellings, odd links naming it).
@@ -639,7 +640,7 @@ or to a fresh worker given the packet, at most twice. After that, it stops and r
 
 ## Appendix A — the contract surface, verbatim: `skills/memory-dream/SKILL.md` and the dreamer agent
 
-_Part 5 · copied at commit 5fd63eb. Mode B workers write these files; Mode R workers check them. The skill text is what every agent reads, so its wording is part of the contract (achievement per word)._
+_Part 5 · copied at commit 102cbc0. Mode B workers write these files; Mode R workers check them. The skill text is what every agent reads, so its wording is part of the contract (achievement per word)._
 
 ```markdown
 ---
@@ -713,7 +714,7 @@ Touch nothing else.
 
 ## Appendix B — the graph contract, verbatim: `.specs/memory-dream/CONTRACT.md`
 
-_Part 6 · copied at commit 5fd63eb. Schema 1; `memory.py check` validates against it (A38)._
+_Part 6 · copied at commit 102cbc0. Schema 1; `memory.py check` validates against it (A38)._
 
 ## memory-dream — the graph contract (schema 1)
 
@@ -876,7 +877,7 @@ nothing (C13 reports it and the readings fall back to `other/<word>`); merging i
 
 ## Appendix C — the build guide, verbatim: `BUILD-GUIDE.md` §3–§10
 
-_Part 7 · copied at commit 5fd63eb. The design in one page, the repository layout, every module's algorithm (§5: notes and SKILL.md, scan, note facts, the graph's two halves, the dreamer, answering, big memories, the contract, the viewer), the tests, how to reproduce the evaluations, the numbers to expect, the pitfalls and the known limits. Phase briefs point here as "Appendix C §n"._
+_Part 7 · copied at commit 102cbc0. The design in one page, the repository layout, every module's algorithm (§5: notes and SKILL.md, scan, note facts, the graph's two halves, the dreamer, answering, big memories, the contract, the viewer), the tests, how to reproduce the evaluations, the numbers to expect, the pitfalls and the known limits. Phase briefs point here as "Appendix C §n"._
 
 ### 3. The design in one page
 
@@ -908,6 +909,7 @@ skills/memory-dream/
   SKILL.md                     what the agent reads (41 lines): read, write, end of session
   scripts/memory.py            ask · dream · viz · check · log  (stdlib, ~1,900 lines)
   assets/viz.html              viewer template (html-lite habits; normal, overview and area modes)
+  assets/TAHOEUI-LICENSE.md    MIT notice for the design values the template copies from Tahoe UI
   agents/memory-dreamer.md     Haiku subagent for file mode
 .specs/memory-dream/           build-spec.md (v0.4 spec), RUNBOOK.md, RESULTS.md (rounds 1–4)
 tests/
@@ -1114,12 +1116,14 @@ graph against the contract, `memory.py check` prints the result first, and A38 e
 Self-contained HTML (no network), written for a person who knows nothing about how the memory works: plain words
 everywhere (no file names, ids or codes on the surface — `gbm-model-exp233` reads "GBM Model Exp233",
 `evaluated-on` reads "evaluated on", dates are spelt out; raw forms stay in tooltips),
-a white page, one black at four strengths for text (.95 .80 .70 .60) and four for rules (.95 .44 .34 .16), one
-blue (`#7297C5`, text twin `#446EA6`, a 16% wash) for what is selected and the lit path, eight series colours for
-the families (navy, blue, magenta, teal, orange, purple, red, ochre; shapes carry identity as well), status colours
-for status only, spacing on 8, a 3px ink rule opening every module, square corners, no shadow at rest, system faces
-only (a serif for the page title and the picked note's title). The values are measured from a bank's public site;
-nothing of its fonts, icons, marks, wording or markup is used. What is picked pops (no ring) and its lines light up
+the design layer of Tahoe UI (github.com/bravohenry/tahoeui 0.1.4, MIT, notice in `assets/TAHOEUI-LICENSE.md`)
+without its components, which need React and Tailwind: its light-theme values are copied into `:root` and the page's
+own names point at them. A grey page (`#ededed`), white cards (12px corners, a hairline ring and a short shadow),
+ink text (`#171717`, secondary `#5c5c5c`), controls with 8px corners whose hover and press are a neutral tint, one
+accent (lake `#8fe9ff`) used as a light — washes, the checked box, the one primary button — and its deeper shade
+(`#0095be`) where a line must carry it (the lit path, replaces). Eight series colours for the families (navy, blue,
+magenta, teal, orange, purple, red, ochre; shapes carry identity as well), status colours for status only, no
+uppercase labels, the reader's own faces only (Switzer if installed, else the system's). What is picked pops (no ring) and its lines light up
 in the blue with arrowheads and a slow flow toward the newer note. The Selected panel keeps a trail:
 Back and Forward through everything looked at (Alt+← / Alt+→).
 Data lives in `<script type="application/json" id="data-graph">` (notes with their full text, entities with
@@ -1139,7 +1143,7 @@ when the page opens (tab order Timeline · Map · Connections; `#view=map` and `
   sized by mentions, dashed when a newer version replaces them; arrows are the relations the notes state, current
   by default (at least one evidence note live; "include history" adds the rest), solid for uses/part-of/owned-by,
   dashed for replaces, dotted for trained/evaluated/measured, faint for labels outside the vocabulary. The layout
-  is columns, deterministic: one zone per family (white and light grey by turns, the picked family's on a blue
+  is columns, deterministic: one zone per family (white and light grey by turns, the picked family's on a lake
   wash, each named in a strip above the pane), in the order that puts linked families side by side (every order of
   up to eight families is tried); inside a zone the most connected things stand in the right-hand lane, named,
   the rest in up to three lanes to its left (48 per lane); six sweeps then level each thing with the mean height of
@@ -1156,11 +1160,11 @@ when the page opens (tab order Timeline · Map · Connections; `#view=map` and `
   reading of the same things, built for trust rather than structure, after a public ontology viewer whose idea is
   borrowed (not its look): **the flow** — three columns under "1 · a person writes": *The notes* (how many, how
   many current, how many the assistant read), *What they become* (stated links a note itself declares — built on,
-  replaces — tagged STATED; facts the assistant read out of current notes, tagged QUOTES ITS LINE; older facts
+  replaces — tagged Stated; facts the assistant read out of current notes, tagged Quotes its line; older facts
   that rest only on replaced notes; things named, and how many have a note of their own), *Who checks it* (pairs
-  that may disagree, tagged REVIEWER; links flagged by the house rules, tagged RULES; open questions — question
-  notes nothing was built on — tagged OPEN; and "You", linking to Worth checking). Each row carries a status swatch
-  in the functional colours: ink for written and stated, blue for extracted, grey for older, red for disputed,
+  that may disagree, tagged Reviewer; links flagged by the house rules, tagged Rules; open questions — question
+  notes nothing was built on — tagged Open; and "You", linking to Worth checking). Each row carries a status swatch
+  in the functional colours: ink for written and stated, lake for extracted, grey for older, red for disputed,
   amber for open, green when a check passes. Picking a note rewrites the flow for that note (its stated links,
   its facts with their line numbers, the things it names, whether a current note clashes with it, whether it
   passes the rules, whether it is an open or answered question); picking a thing rewrites it for the thing (facts
@@ -1182,10 +1186,10 @@ when the page opens (tab order Timeline · Map · Connections; `#view=map` and `
   not in the panel. The things the note mentions are marked in the text itself, not listed: after rendering, the
   text nodes are merged and every surface form the index knows for each mentioned thing (its id, its plain words,
   the aliases seen; longest first, whole words, any case; code, links and chips already placed are skipped) becomes
-  a square chip with the family's colour in its corner, which opens the thing; a token that is both a thing and a
+  a chip with the family's colour in its corner, which opens the thing; a token that is both a thing and a
   note is the thing. Anything the index says is mentioned but the text did not yield (typically a mention in the
   title) is named once in an "Also about" line under the text, so nothing is missed. The one action, "Something
-  wrong?", sits at the right of the box in ink. Then what the assistant took from it (five facts, then "Show N
+  wrong?", sits at the right of the box as the page's one primary button. Then what the assistant took from it (five facts, then "Show N
   more"), what it may disagree with, and what is worth a look. There is no technical block: the raw `▸ path · kind
   · date` header and the numbered lines that `ask` prints stay off the page. For an entity: how it is written, headline and
   home note, typed relations, labels, every note that mentions it. For an area: counts by kind, superseded → current
@@ -1383,7 +1387,7 @@ Taste retrieval (fresh tasks, recall of the gold notes): the person's preference
 
 ## Appendix D — prompts, seeds and tuned tables, verbatim from `memory.py`
 
-_Part 8 · extracted at commit 5fd63eb by importing the script. The dreamer's two prompts, the seed vocabulary (`EDGES.md`), the packs for other domains, the headers of the user-owned files, and every tuned number with its name. A rebuild reproduces these exactly; the measurements in RESULTS.md set them._
+_Part 8 · extracted at commit 102cbc0 by importing the script. The dreamer's two prompts, the seed vocabulary (`EDGES.md`), the packs for other domains, the headers of the user-owned files, and every tuned number with its name. A rebuild reproduces these exactly; the measurements in RESULTS.md set them._
 
 ### D.1 `EXTRACT` — the per-note prompt: fixed guidance, then `KINDS:`, `TYPES:`, `EDGES:` and `KNOWN:` from the registries (the static part is cached), then `NOTE`
 
